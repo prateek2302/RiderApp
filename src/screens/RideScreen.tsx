@@ -1,0 +1,304 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { colors, rides } from '../theme';
+import { styles } from '../styles';
+
+function RideScreen() {
+  const [selectedRide, setSelectedRide] = useState('comfort');
+  const [destination, setDestination] = useState('The High Line');
+  const [isSearching, setIsSearching] = useState(false);
+  const entrances = useRef(
+    [0, 1, 2, 3].map(() => new Animated.Value(0)),
+  ).current;
+  const beacon = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const intro = Animated.stagger(
+      100,
+      entrances.map(value =>
+        Animated.timing(value, {
+          toValue: 1,
+          duration: 620,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ),
+    );
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(beacon, {
+          toValue: 1,
+          duration: 1000,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(beacon, {
+          toValue: 0,
+          duration: 1000,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    intro.start();
+    pulse.start();
+    return () => {
+      intro.stop();
+      pulse.stop();
+    };
+  }, [beacon, entrances]);
+
+  const enterStyle = (index: number) => ({
+    opacity: entrances[index],
+    transform: [
+      {
+        translateY: entrances[index].interpolate({
+          inputRange: [0, 1],
+          outputRange: [22, 0],
+        }),
+      },
+    ],
+  });
+
+  const activeRide = rides.find(ride => ride.id === selectedRide) ?? rides[1];
+
+  return (
+    <>
+      <Animated.View style={[styles.headlineBlock, enterStyle(0)]}>
+        <View style={styles.eyebrow}>
+          <View style={styles.eyebrowDot} />
+          <Text style={styles.eyebrowText}>TUESDAY, OCTOBER 24</Text>
+        </View>
+        <Text style={styles.headline}>Where to,{'\n'}Alex?</Text>
+      </Animated.View>
+
+      <Animated.View style={[styles.mapCard, enterStyle(1)]}>
+        <View style={styles.mapCanvas}>
+          <View style={[styles.mapBlock, styles.blockOne]} />
+          <View style={[styles.mapBlock, styles.blockTwo]} />
+          <View style={[styles.mapBlock, styles.blockThree]} />
+          <View style={[styles.mapBlock, styles.blockFour]} />
+          <View style={[styles.mapBlock, styles.blockFive]} />
+          <View style={[styles.road, styles.roadOne]} />
+          <View style={[styles.road, styles.roadTwo]} />
+          <View style={[styles.road, styles.roadThree]} />
+          <View style={[styles.road, styles.roadFour]} />
+          <View style={[styles.road, styles.roadFive]} />
+          <View style={[styles.route, styles.routeOne]} />
+          <View style={[styles.route, styles.routeTwo]} />
+          <View style={[styles.route, styles.routeThree]} />
+          <View style={[styles.route, styles.routeFour]} />
+
+          <View style={styles.mapLabelOne}>
+            <Text style={styles.mapLabel}>CHELSEA</Text>
+          </View>
+          <View style={styles.mapLabelTwo}>
+            <Text style={styles.mapLabel}>WEST VILLAGE</Text>
+          </View>
+
+          <View style={styles.originMarker}>
+            <Animated.View
+              style={[
+                styles.originPulse,
+                {
+                  opacity: beacon.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.2, 0.06],
+                  }),
+                  transform: [
+                    {
+                      scale: beacon.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0.9, 1.8],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            />
+            <View style={styles.originDot} />
+          </View>
+          <View style={styles.destinationMarker}>
+            <Text style={styles.destinationMarkerText}>✦</Text>
+          </View>
+          <View style={styles.driverMarker}>
+            <Text style={styles.driverMarkerText}>↗</Text>
+          </View>
+
+          <View style={styles.mapTopPill}>
+            <View style={styles.liveDot} />
+            <Text style={styles.mapTopPillText}>LIVE IN NEW YORK</Text>
+          </View>
+          <View style={styles.mapBottomPill}>
+            <View style={styles.mapBottomIcon}>
+              <Text style={styles.mapBottomIconText}>⌖</Text>
+            </View>
+            <View>
+              <Text style={styles.mapBottomTitle}>4 drivers nearby</Text>
+              <Text style={styles.mapBottomSubtitle}>Your ride is close</Text>
+            </View>
+            <Text style={styles.mapBottomArrow}>↗</Text>
+          </View>
+          <Text style={styles.mapScale}>0.4 MI</Text>
+        </View>
+      </Animated.View>
+
+      <Animated.View style={[styles.bookingCard, enterStyle(2)]}>
+        <View style={styles.locationRail}>
+          <View style={styles.locationStartDot} />
+          <View style={styles.locationDashes}>
+            <View style={styles.locationDash} />
+            <View style={styles.locationDash} />
+            <View style={styles.locationDash} />
+          </View>
+          <View style={styles.locationEndDot} />
+        </View>
+        <View style={styles.locationFields}>
+          <View style={styles.locationField}>
+            <Text style={styles.locationLabel}>PICKUP</Text>
+            <Text style={styles.locationValue}>Current location</Text>
+          </View>
+          <View style={styles.fieldDivider} />
+          <View style={styles.locationField}>
+            <Text style={styles.locationLabel}>DROP-OFF</Text>
+            <TextInput
+              accessibilityLabel="Drop-off destination"
+              placeholder="Where are you headed?"
+              placeholderTextColor="#AAB3AD"
+              value={destination}
+              onChangeText={setDestination}
+              returnKeyType="done"
+              style={styles.destinationInput}
+            />
+          </View>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Swap pickup and drop-off"
+          style={styles.swapButton}
+          onPress={() =>
+            setDestination(current =>
+              current === 'The High Line'
+                ? 'Current location'
+                : 'The High Line',
+            )
+          }
+        >
+          <Text style={styles.swapGlyph}>↕</Text>
+        </Pressable>
+      </Animated.View>
+
+      <Animated.View style={[styles.rideSection, enterStyle(3)]}>
+        <View style={styles.sectionHeading}>
+          <Text style={styles.sectionTitle}>Choose your ride</Text>
+          <Text style={styles.sectionCaption}>ALL PRICES UPFRONT</Text>
+        </View>
+        <View style={styles.rideOptions}>
+          {rides.map(ride => {
+            const isSelected = selectedRide === ride.id;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                key={ride.id}
+                onPress={() => setSelectedRide(ride.id)}
+                style={[
+                  styles.rideOption,
+                  isSelected && styles.rideOptionSelected,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.rideSymbolWrap,
+                    isSelected && styles.rideSymbolWrapSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.rideSymbol,
+                      isSelected && styles.rideSymbolSelected,
+                    ]}
+                  >
+                    {ride.symbol}
+                  </Text>
+                </View>
+                <View style={styles.rideCopy}>
+                  <Text
+                    style={[
+                      styles.rideName,
+                      isSelected && styles.rideNameSelected,
+                    ]}
+                  >
+                    {ride.name}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.rideDetail,
+                      isSelected && styles.rideDetailSelected,
+                    ]}
+                  >
+                    {ride.detail}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.ridePrice,
+                    isSelected && styles.ridePriceSelected,
+                  ]}
+                >
+                  {ride.price}
+                </Text>
+                {isSelected && (
+                  <View style={styles.selectedCheck}>
+                    <Text style={styles.checkText}>✓</Text>
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      </Animated.View>
+
+      <Pressable
+        accessibilityRole="button"
+        disabled={!destination.trim()}
+        onPress={() => setIsSearching(current => !current)}
+        style={({ pressed }) => [
+          styles.bookButton,
+          pressed && styles.bookButtonPressed,
+          !destination.trim() && styles.bookButtonDisabled,
+        ]}
+      >
+        {isSearching ? (
+          <ActivityIndicator color={colors.ink} size="small" />
+        ) : (
+          <Text style={styles.bookButtonArrow}>↗</Text>
+        )}
+        <Text style={styles.bookButtonText}>
+          {isSearching ? 'Finding your ride...' : `Book ${activeRide.name}`}
+        </Text>
+        <Text style={styles.bookButtonPrice}>{activeRide.price}</Text>
+      </Pressable>
+      {isSearching && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setIsSearching(false)}
+          style={styles.cancelSearch}
+        >
+          <Text style={styles.cancelSearchText}>Cancel search</Text>
+        </Pressable>
+      )}
+    </>
+  );
+}
+
+export default RideScreen;
