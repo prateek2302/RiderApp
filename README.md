@@ -1,113 +1,191 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# RiderApp
 
-# Getting Started
+RiderApp is a React Native 0.89 ride-booking interface for Android and iOS. It
+provides a polished, interactive prototype for choosing a ride, reviewing trip
+activity, managing a simulated wallet, and viewing account preferences.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+The current app uses local React state and static mock data. It does not include
+a backend, authentication, live location services, maps SDK, payments, or ride
+dispatch integration.
 
-## Step 1: Start Metro
+## Features
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+- Ride booking screen with a static map, animated pickup beacon, destination
+  input, ride options, and booking/search state
+- Activity screen with past and upcoming trips and an action that returns to
+  the ride screen
+- Wallet screen with a Rider Cash balance, $20 balance action, rewards, and a
+  payment-method card
+- Profile screen with rider details and preference menu entries
+- Four-tab bottom navigation with safe-area support and screen transitions
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+## Tech stack
+
+- React 19.3
+- React Native 0.89.1
+- TypeScript
+- React Native Safe Area Context
+- Jest and React Test Renderer
+- ESLint and Prettier
+- Gradle 9.4.1 and Kotlin 2.3.21 for Android
+- Swift and Swift Package Manager support for iOS
+
+## Prerequisites
+
+The repository pins Node.js 22.11.0 or newer in `package.json` and records
+Node 22.11.0 as the `.nvmrc` version.
+
+### macOS: iOS and Android
+
+Install the standard React Native development tools:
+
+- Xcode and Xcode Command Line Tools
+- Ruby, Bundler, and CocoaPods
+- Android Studio, Android SDK, and an Android emulator or connected device
+- Node.js 22.11.0+ and npm
+- Watchman (recommended)
+- JDK 17 (recommended for React Native/Gradle builds)
+
+If you use `nvm`:
 
 ```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
+nvm install
+nvm use
 ```
 
-## Step 2: Build and run your app
+Install JavaScript dependencies from the repository root:
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+```sh
+npm install
+```
+
+For iOS, install the Ruby dependencies and native packages:
+
+```sh
+bundle install
+cd ios
+bundle exec pod install
+cd ..
+```
+
+The project contains Swift Package Manager and CocoaPods configuration. Run
+`pod install` again when native dependencies or the Podfile change.
+
+## Running the app
+
+Start Metro in one terminal:
+
+```sh
+npm start
+```
 
 ### Android
 
-```sh
-# Using npm
-npm run android
+In another terminal, start an emulator or connect a device, then run:
 
-# OR using Yarn
-yarn android
+```sh
+npm run android
 ```
+
+The Android package ID is `com.riderapp`. Its debug build is signed with the
+included Android debug keystore.
+
+You can also open the `android` directory in Android Studio and run the
+`app` configuration.
 
 ### iOS
 
-New apps use Swift Package Manager (SPM) for iOS dependencies. `init` sets this up for you, so you do not need CocoaPods or `pod install`.
+On macOS, open or build the app with:
 
 ```sh
-# Using npm
 npm run ios
-
-# OR using Yarn
-yarn ios
 ```
 
-When you add or remove a native library, the next iOS build picks up the change. To refresh the Swift Package Manager setup by hand, run:
+You can also open `ios/RiderApp.xcodeproj` in Xcode, select a simulator, and
+press Run.
+
+If iOS dependencies are out of sync, refresh them with:
+
+```sh
+bundle install
+cd ios
+bundle exec pod install
+cd ..
+```
+
+For Swift Package Manager maintenance, the React Native CLI exposes:
 
 ```sh
 npx react-native spm update
 ```
 
-If `init` printed a warning that the Swift Package Manager setup failed, run this command in the project folder, then try again:
+## Available scripts
 
-```sh
-npx react-native spm add --deintegrate
+| Command | Description |
+| --- | --- |
+| `npm start` | Start the Metro bundler |
+| `npm run android` | Build and run the Android app |
+| `npm run ios` | Build and run the iOS app |
+| `npm test` | Run Jest tests |
+| `npm run lint` | Run ESLint |
+| `npm run ios:clear-prebuild-caches` | Clear React Native's macOS prebuild caches |
+
+## Project structure
+
+```text
+App.tsx                 App root and status-bar setup
+index.js                React Native component registration
+src/AppNavigator.tsx    Bottom-tab navigation and screen transitions
+src/screens/            Ride, activity, wallet, and profile screens
+src/components/         Shared page-heading component
+src/styles.ts           Centralized React Native styles
+src/theme.ts            App colors and mock ride options
+android/                Native Android project
+ios/                    Native iOS project
+__tests__/App.test.tsx  Jest rendering and navigation tests
 ```
 
-#### Using CocoaPods instead
+## Development
 
-To create a new app with CocoaPods, add `--skip-spm` to the `init` command:
+- Edit TypeScript components in `App.tsx` or `src/`.
+- Metro enables Fast Refresh for JavaScript and TypeScript changes.
+- Keep screen-specific styles and shared styles consistent with `src/styles.ts`.
+- Mock ride data and colors are centralized in `src/theme.ts`.
+- Existing UI actions are intentionally local state; they reset when the app
+  process restarts.
+
+Useful checks:
 
 ```sh
-npx @react-native-community/cli@latest init MyApp --skip-spm
+npm test
+npm run lint
 ```
 
-To switch an existing app from Swift Package Manager to CocoaPods, run:
+## Troubleshooting
+
+### Metro or stale bundle issues
 
 ```sh
-npx react-native spm deinit
-bundle install
-cd ios && bundle exec pod install
+npm start -- --reset-cache
 ```
 
-With CocoaPods, run `bundle exec pod install` again each time you update your native dependencies. For more information, see the [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+### Android build or Gradle issues
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+```sh
+cd android
+./gradlew clean
+cd ..
+npm run android
+```
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+### iOS package or build issues
 
-## Step 3: Modify your app
+```sh
+cd ios
+bundle exec pod install --repo-update
+cd ..
+npm run ios
+```
 
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+If Xcode reports a signing or simulator issue, verify that Xcode and the iOS
+SDK are installed, then retry through Xcode or `npm run ios`.
