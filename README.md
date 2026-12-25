@@ -19,6 +19,24 @@ dispatch integration.
 - Profile screen with rider details and preference menu entries
 - Four-tab bottom navigation with safe-area support and screen transitions
 
+## Screenshots
+
+### Ride
+
+![Ride screen](screenshots/ride.png)
+
+### Activity
+
+![Activity screen](screenshots/activity.png)
+
+### Wallet
+
+![Wallet screen](screenshots/wallet.png)
+
+### Profile
+
+![Profile screen](screenshots/profile.png)
+
 ## Tech stack
 
 - React 19.3
