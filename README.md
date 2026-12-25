@@ -25,9 +25,17 @@ dispatch integration.
 
 ## Screenshots
 
+### Login
+
+![Login screen](screenshots/login.png)
+
 ### Ride
 
 ![Ride screen](screenshots/ride.png)
+
+### Rider dashboard
+
+![Rider dashboard](screenshots/rider.png)
 
 ### Activity
 
