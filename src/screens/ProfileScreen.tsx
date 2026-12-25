@@ -2,14 +2,30 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import PageHeading from '../components/PageHeading';
 import { styles } from '../styles';
+import { LoginRole } from './LoginScreen';
 
-export function ProfileScreen() {
+export function ProfileScreen({
+  role,
+  onLogout,
+}: {
+  role: LoginRole;
+  onLogout: () => void;
+}) {
+  const isRider = role === 'Rider';
   return (
     <View>
       <PageHeading
-        eyebrow="YOUR ACCOUNT"
-        title={'Make yourself\nat home.'}
-        subtitle="All the details that make it yours."
+        eyebrow={isRider ? 'RIDER ACCOUNT' : 'YOUR ACCOUNT'}
+        title={
+          isRider
+            ? 'Every mile,\nyours.'
+            : 'Make yourself\nat home.'
+        }
+        subtitle={
+          isRider
+            ? 'Vehicle, documents, and rider preferences.'
+            : 'All the details that make it yours.'
+        }
       />
       <View style={styles.profileCard}>
         <View style={styles.profileAvatar}>
@@ -63,6 +79,14 @@ export function ProfileScreen() {
           </View>
         ))}
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Log out"
+        onPress={onLogout}
+        style={styles.logoutButton}
+      >
+        <Text style={styles.logoutButtonText}>Log out</Text>
+      </Pressable>
       <Text style={styles.profileFooter}>RIDER APP · VERSION 2.4.1</Text>
     </View>
   );

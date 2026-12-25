@@ -11,12 +11,33 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ActivityScreen from './screens/ActivityScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import RideScreen from './screens/RideScreen';
+import RiderScreen from './screens/RiderScreen';
 import WalletScreen from './screens/WalletScreen';
 import { styles } from './styles';
+import { LoginRole } from './screens/LoginScreen';
 
-function AppNavigator() {
+type AppNavigatorProps = {
+  role: LoginRole;
+  onLogout: () => void;
+};
+
+function AppNavigator({ role, onLogout }: AppNavigatorProps) {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Ride');
+  const isRider = role === 'Rider';
+  const tabs = isRider
+    ? [
+        { label: 'Ride', icon: '⌂', labelText: 'Home' },
+        { label: 'Activity', icon: '◷', labelText: 'Trips' },
+        { label: 'Wallet', icon: '▱', labelText: 'Earnings' },
+        { label: 'Profile', icon: '◉', labelText: 'Profile' },
+      ]
+    : [
+        { label: 'Ride', icon: '⌂', labelText: 'Ride' },
+        { label: 'Activity', icon: '◷', labelText: 'Activity' },
+        { label: 'Wallet', icon: '▱', labelText: 'Wallet' },
+        { label: 'Profile', icon: '◉', labelText: 'Profile' },
+      ];
   const screenTransition = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -68,30 +89,32 @@ function AppNavigator() {
           }}
         >
           {activeTab === 'Ride' ? (
-            <RideScreen />
+            isRider ? (
+              <RiderScreen />
+            ) : (
+              <RideScreen />
+            )
           ) : activeTab === 'Activity' ? (
-            <ActivityScreen onBookRide={() => setActiveTab('Ride')} />
+            <ActivityScreen
+              role={role}
+              onBookRide={() => setActiveTab('Ride')}
+            />
           ) : activeTab === 'Wallet' ? (
-            <WalletScreen />
+            <WalletScreen role={role} />
           ) : (
-            <ProfileScreen />
+            <ProfileScreen role={role} onLogout={onLogout} />
           )}
         </Animated.View>
       </ScrollView>
       <View
         style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}
       >
-        {[
-          { label: 'Ride', icon: '⌂' },
-          { label: 'Activity', icon: '◷' },
-          { label: 'Wallet', icon: '▱' },
-          { label: 'Profile', icon: '◉' },
-        ].map(tab => {
+        {tabs.map(tab => {
           const isActive = activeTab === tab.label;
           return (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Go to ${tab.label}`}
+              accessibilityLabel={`Go to ${tab.labelText}`}
               accessibilityState={{ selected: isActive }}
               key={tab.label}
               onPress={() => setActiveTab(tab.label)}
@@ -103,7 +126,7 @@ function AppNavigator() {
               <Text
                 style={[styles.tabLabel, isActive && styles.tabLabelActive]}
               >
-                {tab.label}
+                {tab.labelText}
               </Text>
               {isActive && <View style={styles.tabIndicator} />}
             </Pressable>

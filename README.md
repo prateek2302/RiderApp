@@ -10,6 +10,9 @@ dispatch integration.
 
 ## Features
 
+- Customer and Rider login screen with role selection
+- Rider login opens a dedicated rider dashboard with online status, earnings,
+  trip views, and rider account content
 - Ride booking screen with a static map, animated pickup beacon, destination
   input, ride options, and booking/search state
 - Activity screen with past and upcoming trips and an action that returns to
@@ -17,6 +20,7 @@ dispatch integration.
 - Wallet screen with a Rider Cash balance, $20 balance action, rewards, and a
   payment-method card
 - Profile screen with rider details and preference menu entries
+- Profile logout action that returns to the login screen
 - Four-tab bottom navigation with safe-area support and screen transitions
 
 ## Screenshots

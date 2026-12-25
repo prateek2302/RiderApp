@@ -2,16 +2,22 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import PageHeading from '../components/PageHeading';
 import { styles } from '../styles';
+import { LoginRole } from './LoginScreen';
 
-export function WalletScreen() {
+export function WalletScreen({ role }: { role: LoginRole }) {
   const [balance, setBalance] = useState(42.8);
+  const isRider = role === 'Rider';
 
   return (
     <View>
       <PageHeading
-        eyebrow="YOUR WALLET"
-        title={'Money, made\nmoving.'}
-        subtitle="Your rides. Your rewards. All together."
+        eyebrow={isRider ? 'YOUR EARNINGS' : 'YOUR WALLET'}
+        title={isRider ? 'Work. Earn.\nKeep moving.' : 'Money, made\nmoving.'}
+        subtitle={
+          isRider
+            ? 'Track payouts, tips, and this week’s earnings.'
+            : 'Your rides. Your rewards. All together.'
+        }
       />
       <View style={styles.balanceCard}>
         <View style={styles.balanceCardTop}>
