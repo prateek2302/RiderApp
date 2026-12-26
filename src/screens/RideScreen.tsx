@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   ActivityIndicator,
   Animated,
   Easing,
@@ -11,14 +12,75 @@ import {
 import { colors, rides } from '../theme';
 import { styles } from '../styles';
 
+const weekdays = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+const months = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+function formatRideDate(date: Date) {
+  return `${weekdays[date.getDay()]}, ${
+    months[date.getMonth()]
+  } ${date.getDate()}`.toUpperCase();
+}
+
 function RideScreen() {
   const [selectedRide, setSelectedRide] = useState('comfort');
   const [destination, setDestination] = useState('The High Line');
   const [isSearching, setIsSearching] = useState(false);
+  const [currentDate, setCurrentDate] = useState(() => new Date());
   const entrances = useRef(
     [0, 1, 2, 3].map(() => new Animated.Value(0)),
   ).current;
   const beacon = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let midnightTimeout: ReturnType<typeof setTimeout>;
+    const updateDate = () => {
+      const now = new Date();
+      setCurrentDate(now);
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+      );
+      midnightTimeout = setTimeout(
+        updateDate,
+        nextMidnight.getTime() - now.getTime(),
+      );
+    };
+
+    updateDate();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        clearTimeout(midnightTimeout);
+        updateDate();
+      }
+    });
+
+    return () => {
+      clearTimeout(midnightTimeout);
+      subscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     const intro = Animated.stagger(
@@ -76,7 +138,7 @@ function RideScreen() {
       <Animated.View style={[styles.headlineBlock, enterStyle(0)]}>
         <View style={styles.eyebrow}>
           <View style={styles.eyebrowDot} />
-          <Text style={styles.eyebrowText}>TUESDAY, OCTOBER 24</Text>
+          <Text style={styles.eyebrowText}>{formatRideDate(currentDate)}</Text>
         </View>
         <Text style={styles.headline}>Where to,{'\n'}Alex?</Text>
       </Animated.View>

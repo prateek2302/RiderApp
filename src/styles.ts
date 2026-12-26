@@ -223,25 +223,6 @@ export const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
   },
-  walletActionSecondary: {
-    flex: 1,
-    height: 47,
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: colors.white,
-  },
-  walletActionGlyph: {
-    color: colors.forest,
-    fontSize: 16,
-  },
-  walletActionSecondaryText: {
-    color: colors.ink,
-    fontSize: 11,
-    fontWeight: '800',
-  },
   rewardCard: {
     minHeight: 68,
     paddingHorizontal: 12,

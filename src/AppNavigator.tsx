@@ -19,9 +19,16 @@ import { LoginRole } from './screens/LoginScreen';
 type AppNavigatorProps = {
   role: LoginRole;
   onLogout: () => void;
+  walletBalance: number;
+  onAddFunds: () => void;
 };
 
-function AppNavigator({ role, onLogout }: AppNavigatorProps) {
+function AppNavigator({
+  role,
+  onLogout,
+  walletBalance,
+  onAddFunds,
+}: AppNavigatorProps) {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Ride');
   const isRider = role === 'Rider';
@@ -100,7 +107,11 @@ function AppNavigator({ role, onLogout }: AppNavigatorProps) {
               onBookRide={() => setActiveTab('Ride')}
             />
           ) : activeTab === 'Wallet' ? (
-            <WalletScreen role={role} />
+            <WalletScreen
+              role={role}
+              balance={walletBalance}
+              onAddFunds={onAddFunds}
+            />
           ) : (
             <ProfileScreen role={role} onLogout={onLogout} />
           )}

@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React from 'react';
+import { Alert, Pressable, Text, View } from 'react-native';
 import PageHeading from '../components/PageHeading';
 import { styles } from '../styles';
 import { LoginRole } from './LoginScreen';
 
-export function WalletScreen({ role }: { role: LoginRole }) {
-  const [balance, setBalance] = useState(42.8);
+export function WalletScreen({
+  role,
+  balance,
+  onAddFunds,
+}: {
+  role: LoginRole;
+  balance: number;
+  onAddFunds: () => void;
+}) {
   const isRider = role === 'Rider';
 
   return (
@@ -37,16 +44,22 @@ export function WalletScreen({ role }: { role: LoginRole }) {
       <View style={styles.walletActions}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => setBalance(value => value + 20)}
+          accessibilityLabel="Add $20 to wallet"
+          onPress={() =>
+            Alert.alert(
+              'Add $20 to Rider Cash?',
+              'Visa ending in 2849 is the selected payment method. This demo will update your displayed balance only; no real charge will be made.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Add $20', onPress: onAddFunds },
+              ],
+            )
+          }
           style={styles.walletActionPrimary}
         >
           <Text style={styles.walletActionPlus}>＋</Text>
           <Text style={styles.walletActionPrimaryText}>Add $20</Text>
         </Pressable>
-        <View style={styles.walletActionSecondary}>
-          <Text style={styles.walletActionGlyph}>▤</Text>
-          <Text style={styles.walletActionSecondaryText}>•••• 2849</Text>
-        </View>
       </View>
       <View style={styles.rewardCard}>
         <View style={styles.rewardIcon}>

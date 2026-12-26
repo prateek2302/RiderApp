@@ -6,6 +6,7 @@ import LoginScreen, { LoginRole } from './src/screens/LoginScreen';
 
 function App() {
   const [loginRole, setLoginRole] = useState<LoginRole | null>(null);
+  const [walletBalance, setWalletBalance] = useState(42.8);
 
   return (
     <SafeAreaProvider>
@@ -14,6 +15,8 @@ function App() {
         <AppNavigator
           role={loginRole}
           onLogout={() => setLoginRole(null)}
+          walletBalance={walletBalance}
+          onAddFunds={() => setWalletBalance(value => value + 20)}
         />
       ) : (
         <LoginScreen onLogin={setLoginRole} />
