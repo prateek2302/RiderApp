@@ -62,7 +62,9 @@ test('customer login opens the bottom-tab app', async () => {
     const email = app.root.findByProps({ accessibilityLabel: 'Email address' });
     const password = app.root.findByProps({ accessibilityLabel: 'Password' });
 
-    await ReactTestRenderer.act(() => email.props.onChangeText('alex@example.com'));
+    await ReactTestRenderer.act(() =>
+      email.props.onChangeText('alex@example.com'),
+    );
     await ReactTestRenderer.act(() => password.props.onChangeText('password'));
 
     const login = app.root.findByProps({
@@ -96,6 +98,120 @@ test('customer login opens the bottom-tab app', async () => {
           .some(label => label.props.children === heading),
       ).toBe(true);
     }
+  } finally {
+    await ReactTestRenderer.act(() => app?.unmount());
+  }
+});
+
+test('profile menu opens working detail screens and returns to profile', async () => {
+  let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
+  await ReactTestRenderer.act(() => {
+    app = ReactTestRenderer.create(<App />);
+  });
+
+  if (!app) {
+    throw new Error('App did not render');
+  }
+
+  try {
+    await ReactTestRenderer.act(() =>
+      app?.root
+        .findByProps({ accessibilityLabel: 'Email address' })
+        .props.onChangeText('alex@example.com'),
+    );
+    await ReactTestRenderer.act(() =>
+      app?.root
+        .findByProps({ accessibilityLabel: 'Password' })
+        .props.onChangeText('password'),
+    );
+    await ReactTestRenderer.act(() =>
+      app?.root
+        .findByProps({ accessibilityLabel: 'Continue login' })
+        .props.onPress(),
+    );
+    await ReactTestRenderer.act(() =>
+      app?.root
+        .findByProps({ accessibilityLabel: 'Go to Profile' })
+        .props.onPress(),
+    );
+
+    await ReactTestRenderer.act(() =>
+      app?.root
+        .findByProps({ accessibilityLabel: 'Open Personal details' })
+        .props.onPress(),
+    );
+    expect(
+      app.root.findByProps({ accessibilityLabel: 'Full name' }).props.value,
+    ).toBe('Alex Morgan');
+    await ReactTestRenderer.act(() =>
+      app?.root
+        .findByProps({ accessibilityLabel: 'Full name' })
+        .props.onChangeText('Alex Rider'),
+    );
+    await ReactTestRenderer.act(() =>
+      app?.root
+        .findByProps({ accessibilityLabel: 'Back to profile' })
+        .props.onPress(),
+    );
+    expect(
+      app.root
+        .findAllByType(Text)
+        .some(label => label.props.children === 'Alex Rider'),
+    ).toBe(true);
+
+    const destinations = [
+      ['Saved places', 'Home address'],
+      ['Ride preferences', 'Quiet ride'],
+      ['Help & support', 'How do I update a saved place?'],
+    ] as const;
+    for (const [section, contentLabel] of destinations) {
+      await ReactTestRenderer.act(() =>
+        app?.root
+          .findByProps({ accessibilityLabel: `Open ${section}` })
+          .props.onPress(),
+      );
+      expect(
+        app.root.findByProps({ accessibilityLabel: contentLabel }),
+      ).toBeDefined();
+      if (section === 'Ride preferences') {
+        await ReactTestRenderer.act(() =>
+          app?.root
+            .findByProps({ accessibilityLabel: 'Quiet ride' })
+            .props.onValueChange(true),
+        );
+        expect(
+          app.root.findByProps({ accessibilityLabel: 'Quiet ride' }).props
+            .value,
+        ).toBe(true);
+      }
+      await ReactTestRenderer.act(() =>
+        app?.root
+          .findByProps({ accessibilityLabel: 'Back to profile' })
+          .props.onPress(),
+      );
+    }
+
+    await ReactTestRenderer.act(() =>
+      app?.root
+        .findByProps({ accessibilityLabel: 'Open Help & support' })
+        .props.onPress(),
+    );
+    await ReactTestRenderer.act(() =>
+      app?.root
+        .findByProps({
+          accessibilityLabel: 'How do I update a saved place?',
+        })
+        .props.onPress(),
+    );
+    expect(
+      app.root
+        .findAllByType(Text)
+        .some(
+          label =>
+            label.props.children ===
+            'Open Saved places from your profile and edit the address field you want to change.',
+        ),
+    ).toBe(true);
   } finally {
     await ReactTestRenderer.act(() => app?.unmount());
   }

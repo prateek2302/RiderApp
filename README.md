@@ -19,8 +19,8 @@ dispatch integration.
   the ride screen
 - Wallet screen with a Rider Cash balance, $20 balance action, rewards, and a
   payment-method card
-- Profile screen with rider details and preference menu entries
-- Profile logout action that returns to the login screen
+- Profile screen with editable personal details and saved places, toggleable
+  ride preferences, expandable help FAQs, and a logout action
 - Four-tab bottom navigation with safe-area support and screen transitions
 
 ## Screenshots
