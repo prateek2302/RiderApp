@@ -647,7 +647,7 @@ export const styles = StyleSheet.create({
     lineHeight: 37,
   },
   mapCard: {
-    height: 224,
+    height: 300,
     borderRadius: 25,
     overflow: 'hidden',
     marginBottom: 14,
