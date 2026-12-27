@@ -2,16 +2,12 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import PageHeading from '../components/PageHeading';
 import { styles } from '../styles';
-import { LoginRole } from './LoginScreen';
 
 export function ActivityScreen({
-  role,
   onBookRide,
 }: {
-  role: LoginRole;
   onBookRide: () => void;
 }) {
-  const isRider = role === 'Rider';
   const [filter, setFilter] = useState<'Past' | 'Upcoming'>('Past');
   const trips =
     filter === 'Past'
@@ -51,13 +47,9 @@ export function ActivityScreen({
   return (
     <View>
       <PageHeading
-        eyebrow={isRider ? 'YOUR TRIPS' : 'YOUR JOURNEYS'}
-        title={isRider ? 'Miles that\nadd up.' : 'Every ride,\nin one place.'}
-        subtitle={
-          isRider
-            ? 'Review your completed and upcoming trips.'
-            : 'The little moments that move you.'
-        }
+        eyebrow="YOUR JOURNEYS"
+        title={'Every ride,\nin one place.'}
+        subtitle="The little moments that move you."
       />
       <View style={styles.filterBar}>
         {(['Past', 'Upcoming'] as const).map(item => (

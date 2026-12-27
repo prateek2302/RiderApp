@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import PageHeading from '../components/PageHeading';
 import { styles } from '../styles';
-import { LoginRole } from './LoginScreen';
 
 type ProfileSection =
   | 'Personal details'
@@ -37,14 +36,7 @@ const profileSections: {
   },
 ];
 
-export function ProfileScreen({
-  role,
-  onLogout,
-}: {
-  role: LoginRole;
-  onLogout: () => void;
-}) {
-  const isRider = role === 'Rider';
+export function ProfileScreen() {
   const [activeSection, setActiveSection] = useState<ProfileSection | null>(
     null,
   );
@@ -235,13 +227,11 @@ export function ProfileScreen({
         eyebrow={
           activeSection
             ? activeSection.toUpperCase()
-            : isRider
-            ? 'RIDER ACCOUNT'
             : 'YOUR ACCOUNT'
         }
         title={
           activeSection ??
-          (isRider ? 'Every mile,\nyours.' : 'Make yourself\nat home.')
+          'Make yourself\nat home.'
         }
         subtitle={
           activeSection
@@ -252,8 +242,6 @@ export function ProfileScreen({
               : activeSection === 'Ride preferences'
               ? 'Set the details that make each ride comfortable.'
               : 'Browse answers to common questions.'
-            : isRider
-            ? 'Vehicle, documents, and rider preferences.'
             : 'All the details that make it yours.'
         }
       />
@@ -297,15 +285,7 @@ export function ProfileScreen({
               </View>
             ))}
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Log out"
-            onPress={onLogout}
-            style={styles.logoutButton}
-          >
-            <Text style={styles.logoutButtonText}>Log out</Text>
-          </Pressable>
-          <Text style={styles.profileFooter}>RIDER APP · VERSION 2.4.1</Text>
+          <Text style={styles.profileFooter}>RIDE APP · VERSION 2.4.1</Text>
         </>
       )}
     </View>

@@ -1,30 +1,21 @@
 import React from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import PageHeading from '../components/PageHeading';
 import { styles } from '../styles';
-import { LoginRole } from './LoginScreen';
 
 export function WalletScreen({
-  role,
   balance,
   onAddFunds,
 }: {
-  role: LoginRole;
   balance: number;
   onAddFunds: () => void;
 }) {
-  const isRider = role === 'Rider';
-
   return (
     <View>
       <PageHeading
-        eyebrow={isRider ? 'YOUR EARNINGS' : 'YOUR WALLET'}
-        title={isRider ? 'Work. Earn.\nKeep moving.' : 'Money, made\nmoving.'}
-        subtitle={
-          isRider
-            ? 'Track payouts, tips, and this week’s earnings.'
-            : 'Your rides. Your rewards. All together.'
-        }
+        eyebrow="YOUR WALLET"
+        title={'Money, made\nmoving.'}
+        subtitle="Your rides. Your rewards. All together."
       />
       <View style={styles.balanceCard}>
         <View style={styles.balanceCardTop}>
@@ -37,7 +28,7 @@ export function WalletScreen({
           </View>
         </View>
         <View style={styles.balanceCardBottom}>
-          <Text style={styles.balanceCardCaption}>RIDER CASH</Text>
+          <Text style={styles.balanceCardCaption}>RIDE CASH</Text>
           <Text style={styles.balanceCardCaption}>•••• 2849</Text>
         </View>
       </View>
@@ -45,16 +36,7 @@ export function WalletScreen({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Add $20 to wallet"
-          onPress={() =>
-            Alert.alert(
-              'Add $20 to Rider Cash?',
-              'Visa ending in 2849 is the selected payment method. This demo will update your displayed balance only; no real charge will be made.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Add $20', onPress: onAddFunds },
-              ],
-            )
-          }
+          onPress={onAddFunds}
           style={styles.walletActionPrimary}
         >
           <Text style={styles.walletActionPlus}>＋</Text>

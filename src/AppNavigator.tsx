@@ -11,40 +11,26 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ActivityScreen from './screens/ActivityScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import RideScreen from './screens/RideScreen';
-import RiderScreen from './screens/RiderScreen';
 import WalletScreen from './screens/WalletScreen';
 import { styles } from './styles';
-import { LoginRole } from './screens/LoginScreen';
 
 type AppNavigatorProps = {
-  role: LoginRole;
-  onLogout: () => void;
   walletBalance: number;
   onAddFunds: () => void;
 };
 
 function AppNavigator({
-  role,
-  onLogout,
   walletBalance,
   onAddFunds,
 }: AppNavigatorProps) {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Ride');
-  const isRider = role === 'Rider';
-  const tabs = isRider
-    ? [
-        { label: 'Ride', icon: '⌂', labelText: 'Home' },
-        { label: 'Activity', icon: '◷', labelText: 'Trips' },
-        { label: 'Wallet', icon: '▱', labelText: 'Earnings' },
-        { label: 'Profile', icon: '◉', labelText: 'Profile' },
-      ]
-    : [
-        { label: 'Ride', icon: '⌂', labelText: 'Ride' },
-        { label: 'Activity', icon: '◷', labelText: 'Activity' },
-        { label: 'Wallet', icon: '▱', labelText: 'Wallet' },
-        { label: 'Profile', icon: '◉', labelText: 'Profile' },
-      ];
+  const tabs = [
+    { label: 'Ride', icon: '⌂', labelText: 'Ride' },
+    { label: 'Activity', icon: '◷', labelText: 'Activity' },
+    { label: 'Wallet', icon: '▱', labelText: 'Wallet' },
+    { label: 'Profile', icon: '◉', labelText: 'Profile' },
+  ];
   const screenTransition = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -71,7 +57,7 @@ function AppNavigator({
             <View style={styles.brandMark}>
               <Text style={styles.brandMarkText}>r.</Text>
             </View>
-            <Text style={styles.brandName}>rider</Text>
+            <Text style={styles.brandName}>ride</Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -96,24 +82,16 @@ function AppNavigator({
           }}
         >
           {activeTab === 'Ride' ? (
-            isRider ? (
-              <RiderScreen />
-            ) : (
-              <RideScreen />
-            )
+            <RideScreen />
           ) : activeTab === 'Activity' ? (
-            <ActivityScreen
-              role={role}
-              onBookRide={() => setActiveTab('Ride')}
-            />
+            <ActivityScreen onBookRide={() => setActiveTab('Ride')} />
           ) : activeTab === 'Wallet' ? (
             <WalletScreen
-              role={role}
               balance={walletBalance}
               onAddFunds={onAddFunds}
             />
           ) : (
-            <ProfileScreen role={role} onLogout={onLogout} />
+            <ProfileScreen />
           )}
         </Animated.View>
       </ScrollView>
