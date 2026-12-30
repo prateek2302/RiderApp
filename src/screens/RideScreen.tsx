@@ -132,6 +132,12 @@ function RideScreen() {
   });
 
   const activeRide = rides.find(ride => ride.id === selectedRide) ?? rides[1];
+  const mapVehicle =
+    selectedRide === 'bike'
+      ? { label: 'Bike', icon: '🚲' }
+      : selectedRide === 'xl'
+        ? { label: 'XL', icon: '🚐' }
+        : { label: 'Comfort', icon: '🚘' };
 
   return (
     <>
@@ -192,8 +198,11 @@ function RideScreen() {
           <View style={styles.destinationMarker}>
             <Text style={styles.destinationMarkerText}>✦</Text>
           </View>
-          <View style={styles.driverMarker}>
-            <Text style={styles.driverMarkerText}>↗</Text>
+          <View
+            accessibilityLabel={`${mapVehicle.label} shown on map`}
+            style={styles.driverMarker}
+          >
+            <Text style={styles.driverMarkerText}>{mapVehicle.icon}</Text>
           </View>
 
           <View style={styles.mapTopPill}>
@@ -270,6 +279,7 @@ function RideScreen() {
             return (
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={`Choose ${ride.name} ride`}
                 accessibilityState={{ selected: isSelected }}
                 key={ride.id}
                 onPress={() => setSelectedRide(ride.id)}

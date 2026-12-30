@@ -54,6 +54,35 @@ test('opens directly to the customer ride-booking home screen', async () => {
   await ReactTestRenderer.act(() => app?.unmount());
 });
 
+test('shows the selected ride vehicle on the map', async () => {
+  let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
+
+  await ReactTestRenderer.act(() => {
+    app = ReactTestRenderer.create(<App />);
+  });
+
+  const mapVehicles = [
+    ['Bike', '🚲'],
+    ['Comfort', '🚘'],
+    ['XL', '🚐'],
+  ] as const;
+  for (const [ride, icon] of mapVehicles) {
+    await ReactTestRenderer.act(() =>
+      app?.root
+        .findByProps({ accessibilityLabel: `Choose ${ride} ride` })
+        .props.onPress(),
+    );
+    expect(
+      app?.root.findByProps({ accessibilityLabel: `${ride} shown on map` }),
+    ).toBeDefined();
+    expect(
+      app?.root.findAllByType(Text).some(label => label.props.children === icon),
+    ).toBe(true);
+  }
+
+  await ReactTestRenderer.act(() => app?.unmount());
+});
+
 test('customer tabs open activity, wallet, and profile', async () => {
   let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
 
