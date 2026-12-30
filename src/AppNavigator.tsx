@@ -13,15 +13,22 @@ import ProfileScreen from './screens/ProfileScreen';
 import RideScreen from './screens/RideScreen';
 import WalletScreen from './screens/WalletScreen';
 import { styles } from './styles';
+import type { CustomerAppData } from './customerData';
 
 type AppNavigatorProps = {
-  walletBalance: number;
-  onAddFunds: () => void;
+  customerData: CustomerAppData;
+  onChangeCustomerData: (
+    update: (current: CustomerAppData) => CustomerAppData,
+  ) => void;
+  onSignOut: () => void;
+  cloudError: string | null;
 };
 
 function AppNavigator({
-  walletBalance,
-  onAddFunds,
+  customerData,
+  onChangeCustomerData,
+  onSignOut,
+  cloudError,
 }: AppNavigatorProps) {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Ride');
@@ -68,6 +75,11 @@ function AppNavigator({
             <View style={styles.notificationDot} />
           </Pressable>
         </View>
+        {cloudError && (
+          <Text accessibilityRole="alert" style={styles.cloudErrorText}>
+            {cloudError}
+          </Text>
+        )}
         <Animated.View
           style={{
             opacity: screenTransition,
@@ -82,16 +94,62 @@ function AppNavigator({
           }}
         >
           {activeTab === 'Ride' ? (
-            <RideScreen />
+            <RideScreen
+              selectedRide={customerData.selectedRide}
+              destination={customerData.destination}
+              onSelectRide={selectedRide =>
+                onChangeCustomerData(current => ({
+                  ...current,
+                  selectedRide,
+                }))
+              }
+              onChangeDestination={destination =>
+                onChangeCustomerData(current => ({
+                  ...current,
+                  destination,
+                }))
+              }
+            />
           ) : activeTab === 'Activity' ? (
             <ActivityScreen onBookRide={() => setActiveTab('Ride')} />
           ) : activeTab === 'Wallet' ? (
             <WalletScreen
-              balance={walletBalance}
-              onAddFunds={onAddFunds}
+              balance={customerData.walletBalance}
+              onAddFunds={() =>
+                onChangeCustomerData(current => ({
+                  ...current,
+                  walletBalance: current.walletBalance + 20,
+                }))
+              }
             />
           ) : (
-            <ProfileScreen />
+            <ProfileScreen
+              profile={customerData.profile}
+              places={customerData.places}
+              preferences={customerData.preferences}
+              onProfileChange={(field, value) =>
+                onChangeCustomerData(current => ({
+                  ...current,
+                  profile: { ...current.profile, [field]: value },
+                }))
+              }
+              onPlaceChange={(place, value) =>
+                onChangeCustomerData(current => ({
+                  ...current,
+                  places: { ...current.places, [place]: value },
+                }))
+              }
+              onPreferenceChange={(preference, value) =>
+                onChangeCustomerData(current => ({
+                  ...current,
+                  preferences: {
+                    ...current.preferences,
+                    [preference]: value,
+                  },
+                }))
+              }
+              onSignOut={onSignOut}
+            />
           )}
         </Animated.View>
       </ScrollView>

@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import PageHeading from '../components/PageHeading';
 import { styles } from '../styles';
+import type {
+  CustomerProfile,
+  RidePreferences,
+  SavedPlaces,
+} from '../customerData';
 
 type ProfileSection =
   | 'Personal details'
@@ -36,30 +41,30 @@ const profileSections: {
   },
 ];
 
-export function ProfileScreen() {
+export function ProfileScreen({
+  profile,
+  places,
+  preferences,
+  onProfileChange,
+  onPlaceChange,
+  onPreferenceChange,
+  onSignOut,
+}: {
+  profile: CustomerProfile;
+  places: SavedPlaces;
+  preferences: RidePreferences;
+  onProfileChange: (field: keyof CustomerProfile, value: string) => void;
+  onPlaceChange: (place: keyof SavedPlaces, value: string) => void;
+  onPreferenceChange: (preference: keyof RidePreferences, value: boolean) => void;
+  onSignOut: () => void;
+}) {
   const [activeSection, setActiveSection] = useState<ProfileSection | null>(
     null,
   );
-  const [name, setName] = useState('Alex Morgan');
-  const [phone, setPhone] = useState('(555) 012-3456');
-  const [email, setEmail] = useState('alex.morgan@email.com');
-  const [places, setPlaces] = useState({
-    Home: 'Brooklyn, NY',
-    Work: 'Manhattan, NY',
-    Favorite: '',
-  });
-  const [preferences, setPreferences] = useState({
-    quietRide: false,
-    coolTemperature: false,
-    extraLuggage: false,
-  });
   const [openQuestion, setOpenQuestion] = useState<string | null>(null);
 
-  const updatePlace = (place: keyof typeof places, value: string) => {
-    setPlaces(current => ({ ...current, [place]: value }));
-  };
   const preferenceOptions: {
-    key: keyof typeof preferences;
+    key: keyof RidePreferences;
     title: string;
     detail: string;
   }[] = [
@@ -104,9 +109,21 @@ export function ProfileScreen() {
       case 'Personal details':
         return (
           <View style={styles.profileDetailCard}>
-            {renderField('Full name', name, setName)}
-            {renderField('Phone number', phone, setPhone, 'phone-pad')}
-            {renderField('Email address', email, setEmail, 'email-address')}
+            {renderField('Full name', profile.name, value =>
+              onProfileChange('name', value),
+            )}
+            {renderField(
+              'Phone number',
+              profile.phone,
+              value => onProfileChange('phone', value),
+              'phone-pad',
+            )}
+            {renderField(
+              'Email address',
+              profile.email,
+              value => onProfileChange('email', value),
+              'email-address',
+            )}
           </View>
         );
       case 'Saved places':
@@ -120,7 +137,7 @@ export function ProfileScreen() {
               ] as const
             ).map(([place, label]) =>
               renderField(label, places[place], value =>
-                updatePlace(place, value),
+                onPlaceChange(place, value),
               ),
             )}
           </View>
@@ -141,10 +158,7 @@ export function ProfileScreen() {
                 <Switch
                   accessibilityLabel={item.title}
                   onValueChange={value =>
-                    setPreferences(current => ({
-                      ...current,
-                      [item.key]: value,
-                    }))
+                    onPreferenceChange(item.key, value)
                   }
                   trackColor={{ false: '#DDE3DC', true: '#AFC966' }}
                   thumbColor={preferences[item.key] ? '#24483D' : '#FFFFFF'}
@@ -251,11 +265,18 @@ export function ProfileScreen() {
         <>
           <View style={styles.profileCard}>
             <View style={styles.profileAvatar}>
-              <Text style={styles.profileAvatarText}>AM</Text>
+              <Text style={styles.profileAvatarText}>
+                {profile.name
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map(part => part[0]?.toUpperCase())
+                  .join('')}
+              </Text>
             </View>
             <View style={styles.profileCopy}>
-              <Text style={styles.profileName}>{name}</Text>
-              <Text style={styles.profileEmail}>{email}</Text>
+              <Text style={styles.profileName}>{profile.name}</Text>
+              <Text style={styles.profileEmail}>{profile.email}</Text>
             </View>
             <View style={styles.profileRating}>
               <Text style={styles.profileStar}>★</Text>
@@ -286,6 +307,14 @@ export function ProfileScreen() {
             ))}
           </View>
           <Text style={styles.profileFooter}>RIDE APP · VERSION 2.4.1</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
+            onPress={onSignOut}
+            style={styles.logoutButton}
+          >
+            <Text style={styles.logoutButtonText}>Sign out</Text>
+          </Pressable>
         </>
       )}
     </View>

@@ -1,41 +1,31 @@
 # RiderApp
 
-RiderApp is a React Native 0.89 ride-booking interface for Android and iOS. It
-provides a polished, interactive prototype for choosing a ride, reviewing trip
-activity, managing a simulated wallet, and viewing account preferences.
+RiderApp is a React Native 0.89 customer ride-booking app for Android and iOS.
+It uses Firebase Authentication for customer accounts and Cloud Firestore to
+sync customer profile, saved places, ride preferences, wallet demo balance, and
+ride selection across signed-in devices.
 
-The current app uses local React state and static mock data. It does not include
-a backend, authentication, live location services, maps SDK, payments, or ride
-dispatch integration.
+Trip history, location, maps, payments, and ride dispatch remain prototype
+features backed by static or simulated data.
 
 ## Features
 
-- Customer and Rider login screen with role selection
-- Rider login opens a dedicated rider dashboard with online status, earnings,
-  trip views, and rider account content
+- Email-based customer sign-up and sign-in with Firebase Authentication
 - Ride booking screen with a static map, animated pickup beacon, destination
   input, ride options, and booking/search state
 - Activity screen with past and upcoming trips and an action that returns to
   the ride screen
-- Wallet screen with a Rider Cash balance, $20 balance action, rewards, and a
+- Wallet screen with a Ride Cash balance, $20 balance action, rewards, and a
   payment-method card
 - Profile screen with editable personal details and saved places, toggleable
-  ride preferences, expandable help FAQs, and a logout action
+  ride preferences, expandable help FAQs, and sign out
 - Four-tab bottom navigation with safe-area support and screen transitions
 
 ## Screenshots
 
-### Login
-
-![Login screen](screenshots/login.png)
-
 ### Ride
 
 ![Ride screen](screenshots/ride.png)
-
-### Rider dashboard
-
-![Rider dashboard](screenshots/rider.png)
 
 ### Activity
 
@@ -55,6 +45,7 @@ dispatch integration.
 - React Native 0.89.1
 - TypeScript
 - React Native Safe Area Context
+- Firebase Authentication and Cloud Firestore
 - Jest and React Test Renderer
 - ESLint and Prettier
 - Gradle 9.4.1 and Kotlin 2.3.21 for Android
@@ -88,6 +79,35 @@ Install JavaScript dependencies from the repository root:
 ```sh
 npm install
 ```
+
+## Firebase setup
+
+The app is connected to Firebase project `riderapp-5ab03` on the Spark plan.
+Email/Password sign-in is enabled, and the default Cloud Firestore database is
+in `asia-south1` (Mumbai). The owner-only rules in `firestore.rules` are
+published to that database. The Firebase web app configuration in
+`src/cloud/firebaseConfig.ts` is client configuration, not a service-account
+credential.
+
+To connect a different Firebase project:
+
+1. Create a Firebase project in the [Firebase Console](https://console.firebase.google.com/).
+2. Register a web app in the project and enable Email/Password in
+   **Authentication → Sign-in method**.
+3. Create a Cloud Firestore database.
+4. Copy the Firebase web app configuration into `src/cloud/firebaseConfig.ts`.
+   The Firebase client configuration is included in the app; do not put server
+   credentials or service-account keys there.
+5. Publish the repository’s `firestore.rules` using the Firestore Rules editor.
+   The rules only allow an authenticated customer to read or write the document
+   whose ID matches their Firebase user ID.
+
+Firebase usage charges may apply. Do not loosen the included Firestore rules:
+the app stores each customer's state at `customers/{userId}`.
+
+The app stores editable profile details, saved places, ride preferences, the
+simulated wallet balance, and the selected ride and destination. Activity
+history and payment methods are still static demo data.
 
 For iOS, install the Ruby dependencies and native packages:
 

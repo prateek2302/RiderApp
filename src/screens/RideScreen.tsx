@@ -42,9 +42,17 @@ function formatRideDate(date: Date) {
   } ${date.getDate()}`.toUpperCase();
 }
 
-function RideScreen() {
-  const [selectedRide, setSelectedRide] = useState('comfort');
-  const [destination, setDestination] = useState('The High Line');
+function RideScreen({
+  selectedRide,
+  destination,
+  onSelectRide,
+  onChangeDestination,
+}: {
+  selectedRide: string;
+  destination: string;
+  onSelectRide: (ride: string) => void;
+  onChangeDestination: (destination: string) => void;
+}) {
   const [isSearching, setIsSearching] = useState(false);
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const entrances = useRef(
@@ -246,7 +254,7 @@ function RideScreen() {
               placeholder="Where are you headed?"
               placeholderTextColor="#AAB3AD"
               value={destination}
-              onChangeText={setDestination}
+              onChangeText={onChangeDestination}
               returnKeyType="done"
               style={styles.destinationInput}
             />
@@ -257,8 +265,8 @@ function RideScreen() {
           accessibilityLabel="Swap pickup and drop-off"
           style={styles.swapButton}
           onPress={() =>
-            setDestination(current =>
-              current === 'The High Line'
+            onChangeDestination(
+              destination === 'The High Line'
                 ? 'Current location'
                 : 'The High Line',
             )
@@ -282,7 +290,7 @@ function RideScreen() {
                 accessibilityLabel={`Choose ${ride.name} ride`}
                 accessibilityState={{ selected: isSelected }}
                 key={ride.id}
-                onPress={() => setSelectedRide(ride.id)}
+                onPress={() => onSelectRide(ride.id)}
                 style={[
                   styles.rideOption,
                   isSelected && styles.rideOptionSelected,

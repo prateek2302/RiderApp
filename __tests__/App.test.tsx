@@ -5,6 +5,37 @@
 import React from 'react';
 import { Animated, Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import { registerCustomer } from '../src/cloud/auth';
+import { saveCustomerAppData } from '../src/cloud/customerData';
+
+let mockAuthUser: { uid: string; email: string } | null = {
+  uid: 'test-customer',
+  email: 'alex@example.com',
+};
+
+jest.mock('../src/cloud/firebase', () => ({
+  isFirebaseConfigured: true,
+}));
+
+jest.mock('../src/cloud/auth', () => ({
+  subscribeToAuthChanges: (onUser: (user: unknown) => void) => {
+    onUser(mockAuthUser);
+    return jest.fn();
+  },
+  registerCustomer: jest.fn().mockResolvedValue(undefined),
+  signInCustomer: jest.fn().mockResolvedValue(undefined),
+  signOutCustomer: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock('../src/cloud/customerData', () => ({
+  loadCurrentCustomerAppData: jest.fn().mockResolvedValue({
+    userId: 'test-customer',
+    username: 'alex@example.com',
+    appData: null,
+  }),
+  saveCustomerAppData: jest.fn().mockResolvedValue(undefined),
+}));
+
 import App from '../App';
 
 jest.mock('react-native-safe-area-context', () => {
@@ -18,9 +49,10 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 beforeEach(() => {
-  jest.spyOn(Animated, 'timing').mockImplementation((value, config) => ({
+  mockAuthUser = { uid: 'test-customer', email: 'alex@example.com' };
+  jest.clearAllMocks();
+  jest.spyOn(Animated, 'timing').mockImplementation(() => ({
     start: callback => {
-      value.setValue(config.toValue);
       callback?.({ finished: true });
     },
     stop: jest.fn(),
@@ -37,12 +69,22 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('opens directly to the customer ride-booking home screen', async () => {
+async function renderApp() {
   let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
 
-  await ReactTestRenderer.act(() => {
+  await ReactTestRenderer.act(async () => {
     app = ReactTestRenderer.create(<App />);
+    await new Promise<void>(resolve => setImmediate(resolve));
   });
+
+  if (!app) {
+    throw new Error('App did not render');
+  }
+  return app;
+}
+
+test('opens directly to the customer ride-booking home screen', async () => {
+  const app = await renderApp();
 
   expect(app?.root.findByProps({ accessibilityLabel: 'Drop-off destination' }))
     .toBeDefined();
@@ -54,12 +96,36 @@ test('opens directly to the customer ride-booking home screen', async () => {
   await ReactTestRenderer.act(() => app?.unmount());
 });
 
-test('shows the selected ride vehicle on the map', async () => {
-  let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
+test('creates a Firebase account from the email sign-up form', async () => {
+  mockAuthUser = null;
+  const app = await renderApp();
 
+  await ReactTestRenderer.act(() =>
+    app.root.findByProps({ accessibilityLabel: 'Switch to create account' })
+      .props.onPress(),
+  );
   await ReactTestRenderer.act(() => {
-    app = ReactTestRenderer.create(<App />);
+    app.root.findByProps({ accessibilityLabel: 'Email address' }).props
+      .onChangeText('rider@example.com');
+    app.root.findByProps({ accessibilityLabel: 'Password' }).props.onChangeText(
+      'secure-pass',
+    );
   });
+  await ReactTestRenderer.act(async () => {
+    await app.root.findByProps({ accessibilityLabel: 'Create account' }).props
+      .onPress();
+  });
+
+  expect(registerCustomer).toHaveBeenCalledWith(
+    'rider@example.com',
+    'secure-pass',
+  );
+
+  await ReactTestRenderer.act(() => app.unmount());
+});
+
+test('shows the selected ride vehicle on the map', async () => {
+  const app = await renderApp();
 
   const mapVehicles = [
     ['Bike', '🚲'],
@@ -84,11 +150,7 @@ test('shows the selected ride vehicle on the map', async () => {
 });
 
 test('customer tabs open activity, wallet, and profile', async () => {
-  let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
-
-  await ReactTestRenderer.act(() => {
-    app = ReactTestRenderer.create(<App />);
-  });
+  const app = await renderApp();
 
   const screens = [
     ['Activity', 'YOUR JOURNEYS'],
@@ -113,11 +175,7 @@ test('customer tabs open activity, wallet, and profile', async () => {
 });
 
 test('wallet add-funds button immediately updates the balance', async () => {
-  let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
-
-  await ReactTestRenderer.act(() => {
-    app = ReactTestRenderer.create(<App />);
-  });
+  const app = await renderApp();
 
   await ReactTestRenderer.act(() =>
     app?.root
@@ -155,6 +213,14 @@ test('wallet add-funds button immediately updates the balance', async () => {
           : label.props.children === '$82.80',
       ),
   ).toBe(true);
+
+  await ReactTestRenderer.act(
+    () => new Promise(resolve => setTimeout(resolve, 550)),
+  );
+  expect(saveCustomerAppData).toHaveBeenLastCalledWith(
+    'test-customer',
+    expect.objectContaining({ walletBalance: 82.8 }),
+  );
 
   await ReactTestRenderer.act(() => app?.unmount());
 });
