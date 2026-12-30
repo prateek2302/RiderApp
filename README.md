@@ -1,51 +1,42 @@
 # RiderApp
 
-RiderApp is a React Native customer ride-booking prototype for Android and iOS.
-It uses Firebase Authentication for customer accounts and Cloud Firestore to
-sync each signed-in customer's profile, saved places, ride preferences, wallet
-demo balance, selected ride, and destination.
+RiderApp is a React Native customer ride-booking app for Android and iOS. It
+uses Firebase Authentication, Cloud Firestore, and Node.js Cloud Functions.
+Stripe PaymentSheet is wired for a fixed ₹1,849 wallet top-up, and Firebase
+Cloud Messaging (FCM) handles ride, payment, and promotion notifications.
 
-The ride map, vehicle availability, booking search, trip history, rewards, and
-payment methods are simulated. The app does not provide live maps or location,
-ride dispatch, payment processing, or real wallet funds. Firebase Storage and
+The app can submit ride requests and accept server-managed ride status changes,
+but it does not include driver dispatch or live maps/location. Sample fares,
+past trips, rewards, and promotions are not a live transport service. Wallet
+funds are credited only after Stripe confirms payment through a verified
+webhook. Ride fares are not charged by this integration. Firebase Storage and
 file uploads are not currently used.
 
 ## Features
 
 - Create an account with email and password, sign in, and sign out using
   Firebase Authentication
-- Keep customer settings synchronized to Firestore across signed-in devices
+- Keep customer profile, saved places, ride preferences, selected ride, and
+  destination synchronized to Firestore across signed-in devices
 - Choose Bike, Comfort, or XL; the selected vehicle is reflected in the map
-  illustration and booking card
+  illustration and sample booking card
+- Create an authenticated server-side ride request and receive status updates
+  from a trusted dispatch API
 - Edit profile details, saved places, and ride preferences
-- View the saved demo wallet balance and add simulated $20 increments
+- Add ₹1,849 to the wallet using Stripe PaymentSheet
+- Receive push notifications for ride status, confirmed top-ups, and promotions
 - Browse sample past and upcoming trips and help FAQs
 - Navigate between Ride, Activity, Wallet, and Profile using a four-tab bar
 - Use the app with Android or iOS safe-area layouts and screen transitions
-
-## Screenshots
-
-### Ride
-
-![Ride screen](screenshots/ride.png)
-
-### Activity
-
-![Activity screen](screenshots/activity.png)
-
-### Wallet
-
-![Wallet screen](screenshots/wallet.png)
-
-### Profile
-
-![Profile screen](screenshots/profile.png)
 
 ## Tech stack
 
 - React 19.3.0 and React Native 0.89.1
 - TypeScript
 - Firebase JavaScript SDK 12.19.0 (Authentication and Cloud Firestore)
+- Firebase Cloud Functions for Node.js, using Firebase Admin and Stripe SDKs
+- Stripe React Native PaymentSheet
+- React Native Firebase App and Cloud Messaging
 - AsyncStorage-backed Firebase Authentication persistence
 - React Native Safe Area Context
 - Jest and React Test Renderer
@@ -87,38 +78,160 @@ cd ..
 
 Run `pod install` again after changing native dependencies or the Podfile.
 
-## Firebase setup
+## Firebase and native app setup
 
 The app's current Firebase project is `riderapp-5ab03`. Email/Password
 authentication is enabled, and its default Cloud Firestore database is in
-`asia-south1` (Mumbai). The rules in `firestore.rules` are published to that
-database.
+`asia-south1` (Mumbai). The rules in `firestore.rules` were updated for
+customer-owned profile data, read-only wallet and ride records, and server-only
+payment/promotion records.
 
-To connect a different Firebase project:
+Cloud Functions deployment requires the Firebase **Blaze** plan and a linked
+billing account. The existing project is on Spark; it must be upgraded before
+deploying Functions. Cloud Functions, network use, and other Google Cloud
+resources can incur charges.
+
+For a different Firebase project, or to enable native push delivery:
 
 1. Create a project in the [Firebase Console](https://console.firebase.google.com/).
-2. Register a **Web app** in the project and copy its Firebase configuration.
+2. Register a **Web app** and put its client configuration in
+   `src/cloud/firebaseConfig.ts`.
 3. In **Authentication → Sign-in method**, enable **Email/Password**.
-4. Create a Cloud Firestore database. Choose its region carefully; the database
-   region cannot be changed after creation.
-5. Replace the values in `src/cloud/firebaseConfig.ts` with the new app's
-   configuration.
-6. Publish `firestore.rules` in **Firestore Database → Rules**.
+4. Create a Cloud Firestore database in `asia-south1` (Mumbai) to match the
+   Functions region. Firestore's region cannot be changed after creation.
+5. Register an **Android app** with application ID `com.riderapp`. Download
+   `google-services.json` into `android/app/`.
+6. Register an **iOS app** with bundle ID `com.riderapp`. Add its
+   `GoogleService-Info.plist` to the `RiderApp` Xcode target.
+7. Publish `firestore.rules` using **Firestore Database → Rules**.
+8. For iOS push delivery, enable **Push Notifications** and **Background Modes**
+   (Remote notifications and Background fetch) for the app's Apple Developer
+   identifier, then upload an APNs authentication key in Firebase Console.
 
-The app creates a customer document at `customers/{userId}`. The included rules
-allow a signed-in user to read or write only the document whose ID matches
-their Firebase Authentication UID. Do not loosen these rules to public access.
+The native Firebase files are ignored by Git. Never commit them if your
+organization treats their configuration as private.
+
+The project is currently on Spark, so publish the new access rules separately
+before using the wallet screen:
+
+```sh
+firebase deploy --only firestore:rules
+```
+
+Customer-editable data lives in `customers/{userId}`. The app reads
+`wallets/{userId}` and its transaction subcollection, but only server code can
+write those documents. The client cannot set its own wallet balance. Ride
+documents are likewise server-written and customer-readable. Do not loosen the
+included rules to public access.
 
 Firebase client configuration, including its API key, is included in the app
-bundle and is not a service-account credential. Do not put Firebase Admin SDK
-keys, service-account JSON, or other server credentials in the app. Firestore
-Security Rules enforce customer data access. App Check is not currently
-configured.
+bundle by design; it is not an Admin credential. Never put Firebase Admin
+credentials, service-account JSON, or Stripe secret keys in the mobile app.
+App Check is not currently configured.
 
-Customer profile details, saved places, preferences, demo wallet balance,
-selected ride, and destination are saved in Firestore. Changes are synchronized
-after a short delay and are also saved before signing out. Activity entries,
-the map, rewards, and payment methods are sample UI data, not backend records.
+## Node.js API and ride status
+
+The Firebase Functions source is in `functions/src/index.ts`; Functions run in
+`asia-south1`. The app uses authenticated callable functions to create a ride
+request and register/unregister the signed-in customer's FCM device token. A
+ride request is recorded with status `requested`; a real driver or dispatcher
+must still be integrated to progress it.
+
+An external, trusted dispatch service can update a ride by calling the
+`updateRideStatus` HTTPS function with the `DISPATCH_API_SECRET` bearer token.
+Allowed transitions are `requested` → `accepted` → `driver_arriving` →
+`in_progress` → `completed`; a ride can also be cancelled before it reaches a
+terminal state. Each status change sends an FCM push to that customer's
+registered devices. Do not call this endpoint directly from the mobile app.
+
+For local development, install the Firebase CLI and authenticate:
+
+```sh
+npm install --global firebase-tools
+firebase login
+firebase use riderapp-5ab03
+npm run functions:install
+npm run functions:build
+```
+
+Set server credentials through Firebase Secret Manager prompts, not source
+files or chat:
+
+```sh
+firebase functions:secrets:set STRIPE_SECRET_KEY
+firebase functions:secrets:set STRIPE_WEBHOOK_SECRET
+firebase functions:secrets:set DISPATCH_API_SECRET
+```
+
+The Stripe webhook endpoint is
+`https://asia-south1-riderapp-5ab03.cloudfunctions.net/stripeWebhook`. Configure
+that endpoint in Stripe to send `payment_intent.succeeded`, then store the
+endpoint's signing secret as `STRIPE_WEBHOOK_SECRET`. Deploy Functions and
+Firestore rules with:
+
+```sh
+npm run functions:deploy
+```
+
+To progress a ride, the trusted dispatch service sends a `POST` to
+`https://asia-south1-riderapp-5ab03.cloudfunctions.net/updateRideStatus` with
+JSON such as `{"rideId":"RIDE_DOCUMENT_ID","status":"accepted"}` and the bearer
+secret. The secret is only for a trusted server; never embed it in the app.
+
+Promotions are sent when trusted server code creates an active document in
+`promotions/{promotionId}` with `active`, `title`, and `body` fields. Client
+Firestore rules deny promotion writes.
+
+## Stripe payments
+
+The app's Stripe PaymentSheet code is disabled until a publishable key is
+configured and the server functions are deployed. Wallet top-ups then use a
+server-created PaymentIntent. The server fixes each top-up at ₹1,849; changing
+a client request cannot change the charge. The wallet balance is increased only
+by the signed Stripe webhook, not when the client closes or completes the
+payment sheet. The wallet starts at ₹0; the old simulated balance is not
+treated as paid money.
+
+1. Create and configure a Stripe account that can accept INR payments. Use
+   **test mode** first and enable card payments.
+2. Put the Stripe **publishable** test key in
+   `src/cloud/paymentConfig.ts`. This key is safe to include in a client app;
+   never put a Stripe secret key there.
+3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` using the Firebase CLI
+   instructions above, then deploy Functions.
+4. In test mode, complete a top-up and verify the resulting transaction and
+   server-owned wallet balance in Firestore. Switch to live keys only after
+   Stripe account onboarding, webhook configuration, and test purchases are
+   complete.
+
+Real Stripe charges and fees apply when live keys are used. The Stripe account
+must support INR and the customer's payment method. This top-up flow does not
+charge sample ride fares or provide refunds/withdrawals.
+
+## Push notifications
+
+After Firebase's Android/iOS app configuration and native FCM setup are in
+place, the app requests notification permission after sign-in and registers
+the device token with an authenticated callable function. Notification
+delivery is handled by Cloud Functions:
+
+- Ride status changes notify the ride owner.
+- Successful Stripe top-ups send payment receipts.
+- Trusted server-created active promotions notify registered devices.
+
+Foreground messages appear as an alert. Android 13+ asks for notification
+permission at runtime. iOS push delivery also requires an APNs key and the
+correct app signing capabilities; a simulator or an app without those
+credentials cannot verify live APNs delivery.
+
+## Data and prototype boundaries
+
+Profile details, saved places, ride preferences, selected ride, and destination
+are saved in Firestore. Wallet balances and transactions are server-owned and
+read separately from that customer profile data. Activity entries, map
+illustrations, sample INR fares, rewards, and help content remain demo data.
+Booking creates a server record, but there is no driver dispatch, live
+location, ride-fare charging, or operational support service yet.
 
 ## Run the app
 
@@ -164,6 +277,9 @@ press **Run**.
 | `npm test` | Run the Jest test suite |
 | `npm run lint` | Run ESLint |
 | `npx tsc --noEmit` | Type-check the TypeScript files |
+| `npm run functions:install` | Install Node.js API dependencies |
+| `npm run functions:build` | Compile the Firebase Functions API |
+| `npm run functions:deploy` | Deploy Functions and Firestore rules |
 | `npm run ios:clear-prebuild-caches` | Clear React Native's macOS prebuild cache |
 
 ## Project structure
@@ -176,11 +292,17 @@ src/components/             Shared screen components
 src/cloud/auth.ts           Firebase account operations
 src/cloud/firebase.ts       Firebase initialization and persistence
 src/cloud/firebaseConfig.ts Firebase client configuration
-src/cloud/customerData.ts   Firestore customer data load/save
+src/cloud/customerData.ts   Customer data and server-owned wallet reads
+src/cloud/api.ts            Callable Function client
+src/cloud/notifications.ts  FCM permission and token registration
+src/cloud/paymentConfig.ts  Stripe publishable key and top-up amount
 src/customerData.ts         Customer data types, defaults, and validation
 src/styles.ts               Shared React Native styles
 src/theme.ts                Colors and sample ride options
-firestore.rules             Customer-owned Firestore access rules
+functions/src/index.ts      Stripe, ride, and notification API/triggers
+functions/package.json      Functions runtime dependencies and Node version
+firebase.json               Functions and Firestore deployment configuration
+firestore.rules             Customer/wallet/ride Firestore access rules
 __tests__/                  App and navigation tests
 android/                    Native Android project
 ios/                        Native iOS project
@@ -199,6 +321,7 @@ Run the available checks from the repository root:
 npm test
 npm run lint
 npx tsc --noEmit
+npm run functions:build
 ```
 
 ## Troubleshooting
@@ -223,6 +346,17 @@ Stop Metro and restart it with a clean cache:
 ```sh
 npm start -- --reset-cache
 ```
+
+### A native module is missing from the app
+
+Errors such as `StripeSdk` or `NativeRNFBTurboApp` not being registered mean
+the installed app binary does not include that native package. When Stripe
+payments are not configured, the app skips loading Stripe; push registration
+also reports that it needs a native build rather than crashing the app. To
+enable either feature, rebuild and reinstall the native app—Fast Refresh and
+restarting Metro do not add native modules to an existing binary. Run
+`npm run ios` or `npm run android`. On iOS, run
+`cd ios && bundle exec pod install` first if native dependencies changed.
 
 ### Android build or Gradle issues
 

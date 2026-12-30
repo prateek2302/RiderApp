@@ -47,13 +47,17 @@ function RideScreen({
   destination,
   onSelectRide,
   onChangeDestination,
+  onBookRide,
 }: {
   selectedRide: string;
   destination: string;
   onSelectRide: (ride: string) => void;
   onChangeDestination: (destination: string) => void;
+  onBookRide: () => Promise<{ rideId: string; status: string }>;
 }) {
-  const [isSearching, setIsSearching] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [bookingMessage, setBookingMessage] = useState<string | null>(null);
+  const [bookingError, setBookingError] = useState<string | null>(null);
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const entrances = useRef(
     [0, 1, 2, 3].map(() => new Animated.Value(0)),
@@ -215,15 +219,17 @@ function RideScreen({
 
           <View style={styles.mapTopPill}>
             <View style={styles.liveDot} />
-            <Text style={styles.mapTopPillText}>LIVE IN NEW YORK</Text>
+            <Text style={styles.mapTopPillText}>SAMPLE MAP</Text>
           </View>
           <View style={styles.mapBottomPill}>
             <View style={styles.mapBottomIcon}>
               <Text style={styles.mapBottomIconText}>⌖</Text>
             </View>
             <View>
-              <Text style={styles.mapBottomTitle}>4 drivers nearby</Text>
-              <Text style={styles.mapBottomSubtitle}>Your ride is close</Text>
+              <Text style={styles.mapBottomTitle}>Illustrative preview</Text>
+              <Text style={styles.mapBottomSubtitle}>
+                No live drivers connected
+              </Text>
             </View>
             <Text style={styles.mapBottomArrow}>↗</Text>
           </View>
@@ -348,35 +354,53 @@ function RideScreen({
         </View>
       </Animated.View>
 
+      {bookingError && (
+        <Text accessibilityRole="alert" style={styles.cloudErrorText}>
+          {bookingError}
+        </Text>
+      )}
+      {bookingMessage && (
+        <Text accessibilityRole="alert" style={styles.pageSubtitle}>
+          {bookingMessage}
+        </Text>
+      )}
       <Pressable
         accessibilityRole="button"
-        disabled={!destination.trim()}
-        onPress={() => setIsSearching(current => !current)}
+        accessibilityLabel={`Request ${activeRide.name} ride`}
+        disabled={!destination.trim() || isSubmitting}
+        onPress={async () => {
+          setIsSubmitting(true);
+          setBookingError(null);
+          setBookingMessage(null);
+          try {
+            const ride = await onBookRide();
+            setBookingMessage(
+              `Ride request ${ride.rideId} was sent. Waiting for dispatch.`,
+            );
+          } catch (error) {
+            setBookingError(
+              error instanceof Error ? error.message : 'Unable to request a ride.',
+            );
+          } finally {
+            setIsSubmitting(false);
+          }
+        }}
         style={({ pressed }) => [
           styles.bookButton,
           pressed && styles.bookButtonPressed,
-          !destination.trim() && styles.bookButtonDisabled,
+          (!destination.trim() || isSubmitting) && styles.bookButtonDisabled,
         ]}
       >
-        {isSearching ? (
+        {isSubmitting ? (
           <ActivityIndicator color={colors.ink} size="small" />
         ) : (
           <Text style={styles.bookButtonArrow}>↗</Text>
         )}
         <Text style={styles.bookButtonText}>
-          {isSearching ? 'Finding your ride...' : `Book ${activeRide.name}`}
+          {isSubmitting ? 'Sending request...' : `Request ${activeRide.name}`}
         </Text>
         <Text style={styles.bookButtonPrice}>{activeRide.price}</Text>
       </Pressable>
-      {isSearching && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setIsSearching(false)}
-          style={styles.cancelSearch}
-        >
-          <Text style={styles.cancelSearchText}>Cancel search</Text>
-        </Pressable>
-      )}
     </>
   );
 }

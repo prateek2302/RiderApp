@@ -5,13 +5,17 @@
 import React from 'react';
 import { Animated, Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import { createWalletTopUpIntent } from '../src/cloud/api';
 import { registerCustomer } from '../src/cloud/auth';
 import { saveCustomerAppData } from '../src/cloud/customerData';
+import { parseCustomerAppData } from '../src/customerData';
 
 let mockAuthUser: { uid: string; email: string } | null = {
   uid: 'test-customer',
   email: 'alex@example.com',
 };
+let mockWalletBalanceCallback: ((balance: number) => void) | null = null;
+let mockIsStripeConfigured = false;
 
 jest.mock('../src/cloud/firebase', () => ({
   isFirebaseConfigured: true,
@@ -34,7 +38,61 @@ jest.mock('../src/cloud/customerData', () => ({
     appData: null,
   }),
   saveCustomerAppData: jest.fn().mockResolvedValue(undefined),
+  subscribeToWalletBalance: (
+    _userId: string,
+    onBalance: (balance: number) => void,
+  ) => {
+    mockWalletBalanceCallback = onBalance;
+    onBalance(0);
+    return jest.fn();
+  },
 }));
+
+jest.mock('../src/cloud/api', () => ({
+  createWalletTopUpIntent: jest.fn().mockResolvedValue({
+    paymentIntentClientSecret: 'pi_test_secret',
+    amountPaise: 184900,
+    currency: 'inr',
+  }),
+  createRideRequest: jest.fn().mockResolvedValue({
+    rideId: 'test-ride',
+    status: 'requested',
+  }),
+}));
+
+jest.mock('../src/cloud/paymentConfig', () => ({
+  stripePublishableKey: 'pk_test_example',
+  get isStripeConfigured() {
+    return mockIsStripeConfigured;
+  },
+  walletTopUpAmountRupees: 1849,
+}));
+
+jest.mock('../src/cloud/notifications', () => ({
+  startPushRegistration: jest.fn(() => ({
+    stop: jest.fn(),
+    unregister: jest.fn().mockResolvedValue(undefined),
+  })),
+  subscribeToForegroundNotifications: jest.fn(() => jest.fn()),
+}));
+
+jest.mock('@stripe/stripe-react-native', () => {
+  if (!mockIsStripeConfigured) {
+    throw new Error('Stripe native module loaded while payments are disabled');
+  }
+
+  const MockReact = jest.requireActual<typeof import('react')>('react');
+
+  return {
+    StripeProvider: ({ children }: { children: React.ReactNode }) =>
+      MockReact.createElement(MockReact.Fragment, null, children),
+    useStripe: () => ({
+      handleURLCallback: jest.fn().mockResolvedValue(true),
+      initPaymentSheet: jest.fn().mockResolvedValue({}),
+      presentPaymentSheet: jest.fn().mockResolvedValue({}),
+    }),
+  };
+});
 
 import App from '../App';
 
@@ -50,6 +108,8 @@ jest.mock('react-native-safe-area-context', () => {
 
 beforeEach(() => {
   mockAuthUser = { uid: 'test-customer', email: 'alex@example.com' };
+  mockWalletBalanceCallback = null;
+  mockIsStripeConfigured = true;
   jest.clearAllMocks();
   jest.spyOn(Animated, 'timing').mockImplementation(() => ({
     start: callback => {
@@ -82,6 +142,17 @@ async function renderApp() {
   }
   return app;
 }
+
+test('opens without loading Stripe when payments are not configured', async () => {
+  mockIsStripeConfigured = false;
+  const app = await renderApp();
+
+  expect(
+    app.root.findByProps({ accessibilityLabel: 'Drop-off destination' }),
+  ).toBeDefined();
+
+  await ReactTestRenderer.act(() => app.unmount());
+});
 
 test('opens directly to the customer ride-booking home screen', async () => {
   const app = await renderApp();
@@ -174,7 +245,7 @@ test('customer tabs open activity, wallet, and profile', async () => {
   await ReactTestRenderer.act(() => app?.unmount());
 });
 
-test('wallet add-funds button immediately updates the balance', async () => {
+test('wallet balance only changes after the server balance subscription updates', async () => {
   const app = await renderApp();
 
   await ReactTestRenderer.act(() =>
@@ -185,42 +256,46 @@ test('wallet add-funds button immediately updates the balance', async () => {
 
   await ReactTestRenderer.act(() =>
     app?.root
-      .findByProps({ accessibilityLabel: 'Add $20 to wallet' })
+      .findByProps({ accessibilityLabel: 'Add ₹1,849 to wallet' })
       .props.onPress(),
   );
 
+  expect(createWalletTopUpIntent).toHaveBeenCalledTimes(1);
   expect(
     app?.root
       .findAllByType(Text)
-      .some(label =>
-        Array.isArray(label.props.children)
-          ? label.props.children.join('') === '$62.80'
-          : label.props.children === '$62.80',
-      ),
+      .some(label => label.props.children === '₹0.00'),
   ).toBe(true);
 
-  await ReactTestRenderer.act(() =>
-    app?.root
-      .findByProps({ accessibilityLabel: 'Add $20 to wallet' })
-      .props.onPress(),
-  );
+  await ReactTestRenderer.act(() => {
+    mockWalletBalanceCallback?.(1849);
+  });
   expect(
-    app?.root
-      .findAllByType(Text)
-      .some(label =>
-        Array.isArray(label.props.children)
-          ? label.props.children.join('') === '$82.80'
-          : label.props.children === '$82.80',
-      ),
+    app.root.findAllByType(Text).some(label => label.props.children === '₹1,849.00'),
   ).toBe(true);
-
-  await ReactTestRenderer.act(
-    () => new Promise(resolve => setTimeout(resolve, 550)),
-  );
-  expect(saveCustomerAppData).toHaveBeenLastCalledWith(
+  expect(saveCustomerAppData).not.toHaveBeenCalledWith(
     'test-customer',
-    expect.objectContaining({ walletBalance: 82.8 }),
+    expect.objectContaining({ walletBalance: expect.any(Number) }),
   );
 
   await ReactTestRenderer.act(() => app?.unmount());
+});
+
+test('ignores the old client-editable wallet value in saved customer data', () => {
+  const legacyData = {
+    walletBalance: 999999,
+    profile: { name: 'Test', phone: '123', email: 'test@example.com' },
+    places: { Home: '', Work: '', Favorite: '' },
+    preferences: {
+      quietRide: false,
+      coolTemperature: false,
+      extraLuggage: false,
+    },
+    selectedRide: 'comfort',
+    destination: 'Home',
+  };
+
+  expect(parseCustomerAppData(JSON.stringify(legacyData))).not.toHaveProperty(
+    'walletBalance',
+  );
 });

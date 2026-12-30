@@ -16,21 +16,21 @@ export function ActivityScreen({
             date: 'TODAY · 10:42 AM',
             from: 'The Hoxton',
             to: 'The High Line',
-            price: '$14.20',
+            price: '₹250',
             kind: 'Comfort',
           },
           {
             date: 'MON, OCT 23 · 8:16 PM',
             from: 'Soho House',
             to: 'Home · Brooklyn',
-            price: '$21.60',
+            price: '₹400',
             kind: 'XL',
           },
           {
             date: 'SUN, OCT 22 · 2:05 PM',
             from: 'Union Square',
             to: 'Little Island',
-            price: '$8.50',
+            price: '₹120',
             kind: 'Bike',
           },
         ]
@@ -39,7 +39,7 @@ export function ActivityScreen({
             date: 'TOMORROW · 9:15 AM',
             from: 'Home · Brooklyn',
             to: 'JFK Airport',
-            price: '$38.40',
+            price: '₹650',
             kind: 'Comfort',
           },
         ];

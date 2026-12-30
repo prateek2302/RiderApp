@@ -38,8 +38,12 @@ local.properties
 # node.js
 #
 node_modules/
+functions/lib/
 npm-debug.log
 yarn-error.log
+google-services.json
+GoogleService-Info.plist
+functions/.env*
 
 # fastlane
 #

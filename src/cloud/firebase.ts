@@ -33,6 +33,13 @@ export function requireFirebaseAuth() {
   return firebaseAuth;
 }
 
+export function requireFirebaseApp() {
+  if (!app) {
+    throw new Error('Firebase is not configured for this app.');
+  }
+  return app;
+}
+
 export function requireFirestore() {
   if (!firestore) {
     throw new Error('Firebase is not configured for this app.');

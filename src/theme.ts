@@ -10,13 +10,13 @@ export const colors = {
 };
 
 export const rides = [
-  { id: 'bike', name: 'Bike', detail: '3 min', price: '$8.50', symbol: '↗' },
+  { id: 'bike', name: 'Bike', detail: '3 min', price: '₹120', symbol: '↗' },
   {
     id: 'comfort',
     name: 'Comfort',
     detail: '5 min',
-    price: '$14.20',
+    price: '₹250',
     symbol: '▰',
   },
-  { id: 'xl', name: 'XL', detail: '8 min', price: '$21.60', symbol: '▰' },
+  { id: 'xl', name: 'XL', detail: '8 min', price: '₹400', symbol: '▰' },
 ];

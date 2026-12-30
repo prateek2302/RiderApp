@@ -17,7 +17,6 @@ export type RidePreferences = {
 };
 
 export type CustomerAppData = {
-  walletBalance: number;
   profile: CustomerProfile;
   places: SavedPlaces;
   preferences: RidePreferences;
@@ -27,7 +26,6 @@ export type CustomerAppData = {
 
 export function createDefaultCustomerAppData(email = 'alex.morgan@email.com') {
   return {
-    walletBalance: 42.8,
     profile: {
       name: 'Alex Morgan',
       phone: '(555) 012-3456',
@@ -72,11 +70,8 @@ export function parseCustomerAppData(payload: string): CustomerAppData {
     throw new Error('Stored customer data has an unsupported format.');
   }
 
-  const { walletBalance, profile, places, preferences, selectedRide, destination } =
-    value;
+  const { profile, places, preferences, selectedRide, destination } = value;
   if (
-    typeof walletBalance !== 'number' ||
-    !Number.isFinite(walletBalance) ||
     !isStringRecord(profile, ['name', 'phone', 'email']) ||
     !isStringRecord(places, ['Home', 'Work', 'Favorite']) ||
     !isBooleanRecord(preferences, [
@@ -93,7 +88,6 @@ export function parseCustomerAppData(payload: string): CustomerAppData {
   }
 
   return {
-    walletBalance,
     profile: {
       name: profile.name,
       phone: profile.phone,

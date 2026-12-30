@@ -1,15 +1,28 @@
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { walletTopUpAmountRupees } from '../cloud/paymentConfig';
 import PageHeading from '../components/PageHeading';
 import { styles } from '../styles';
 
 export function WalletScreen({
   balance,
-  onAddFunds,
+  onTopUp,
+  isPaymentConfigured,
+  paymentMessage,
 }: {
   balance: number;
-  onAddFunds: () => void;
+  onTopUp: () => Promise<void>;
+  isPaymentConfigured: boolean;
+  paymentMessage: string | null;
 }) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const formattedBalance = `₹${balance.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+  const formattedTopUp = `₹${walletTopUpAmountRupees.toLocaleString('en-IN')}`;
+
   return (
     <View>
       <PageHeading
@@ -21,7 +34,7 @@ export function WalletScreen({
         <View style={styles.balanceCardTop}>
           <View>
             <Text style={styles.balanceLabel}>AVAILABLE BALANCE</Text>
-            <Text style={styles.balanceAmount}>${balance.toFixed(2)}</Text>
+            <Text style={styles.balanceAmount}>{formattedBalance}</Text>
           </View>
           <View style={styles.balanceMark}>
             <Text style={styles.balanceMarkText}>r.</Text>
@@ -35,14 +48,56 @@ export function WalletScreen({
       <View style={styles.walletActions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Add $20 to wallet"
-          onPress={onAddFunds}
-          style={styles.walletActionPrimary}
+          accessibilityLabel={`Add ${formattedTopUp} to wallet`}
+          disabled={!isPaymentConfigured || isSubmitting}
+          onPress={async () => {
+            setIsSubmitting(true);
+            setPaymentError(null);
+            try {
+              await onTopUp();
+            } catch (error) {
+              setPaymentError(
+                error instanceof Error
+                  ? error.message
+                  : 'Unable to start the payment.',
+              );
+            } finally {
+              setIsSubmitting(false);
+            }
+          }}
+          style={[
+            styles.walletActionPrimary,
+            (!isPaymentConfigured || isSubmitting) &&
+              styles.loginButtonDisabled,
+          ]}
         >
-          <Text style={styles.walletActionPlus}>＋</Text>
-          <Text style={styles.walletActionPrimaryText}>Add $20</Text>
+          {isSubmitting ? (
+            <ActivityIndicator color="#24483D" />
+          ) : (
+            <>
+              <Text style={styles.walletActionPlus}>＋</Text>
+              <Text style={styles.walletActionPrimaryText}>
+                Add {formattedTopUp}
+              </Text>
+            </>
+          )}
         </Pressable>
       </View>
+      {!isPaymentConfigured && (
+        <Text style={styles.supportIntro}>
+          Add your Stripe test publishable key to enable wallet top-ups.
+        </Text>
+      )}
+      {paymentMessage && (
+        <Text accessibilityRole="alert" style={styles.pageSubtitle}>
+          {paymentMessage}
+        </Text>
+      )}
+      {paymentError && (
+        <Text accessibilityRole="alert" style={styles.cloudErrorText}>
+          {paymentError}
+        </Text>
+      )}
       <View style={styles.rewardCard}>
         <View style={styles.rewardIcon}>
           <Text style={styles.rewardIconText}>✦</Text>
@@ -50,22 +105,24 @@ export function WalletScreen({
         <View style={styles.rewardCopy}>
           <Text style={styles.rewardTitle}>A little something back</Text>
           <Text style={styles.rewardSubtitle}>
-            You’ve earned $6.40 in ride rewards.
+            Sample reward: ₹120. Rewards are not redeemable.
           </Text>
         </View>
         <Text style={styles.rewardArrow}>↗</Text>
       </View>
-      <Text style={styles.walletSectionTitle}>PAYMENT METHODS</Text>
+      <Text style={styles.walletSectionTitle}>PAYMENTS</Text>
       <View style={styles.paymentMethod}>
         <View style={styles.paymentCardIcon}>
           <Text style={styles.paymentCardGlyph}>▰</Text>
         </View>
         <View style={styles.paymentCopy}>
-          <Text style={styles.paymentName}>Visa ending in 2849</Text>
-          <Text style={styles.paymentDetail}>Expires 08/28</Text>
+          <Text style={styles.paymentName}>Secure Stripe checkout</Text>
+          <Text style={styles.paymentDetail}>
+            Card details are entered in Stripe’s payment sheet
+          </Text>
         </View>
         <View style={styles.defaultBadge}>
-          <Text style={styles.defaultBadgeText}>DEFAULT</Text>
+          <Text style={styles.defaultBadgeText}>SECURE</Text>
         </View>
       </View>
     </View>

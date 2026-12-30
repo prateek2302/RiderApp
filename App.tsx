@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   StatusBar,
   Text,
@@ -9,6 +10,10 @@ import {
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AppNavigator from './src/AppNavigator';
+import {
+  createRideRequest,
+  createWalletTopUpIntent,
+} from './src/cloud/api';
 import {
   registerCustomer,
   signInCustomer,
@@ -20,9 +25,19 @@ import {
   type FirebaseCustomer,
 } from './src/cloud/firebase';
 import {
+  isStripeConfigured,
+  stripePublishableKey,
+} from './src/cloud/paymentConfig';
+import {
   loadCurrentCustomerAppData,
   saveCustomerAppData,
+  subscribeToWalletBalance,
 } from './src/cloud/customerData';
+import {
+  startPushRegistration,
+  subscribeToForegroundNotifications,
+  type PushRegistration,
+} from './src/cloud/notifications';
 import {
   createDefaultCustomerAppData,
   CustomerAppData,
@@ -33,6 +48,10 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error
     ? error.message
     : 'An unexpected cloud storage error occurred.';
+}
+
+function loadStripeSdk(): typeof import('@stripe/stripe-react-native') {
+  return require('@stripe/stripe-react-native');
 }
 
 function FirebaseSetupScreen() {
@@ -163,10 +182,21 @@ function AuthenticationScreen({ initialError }: { initialError: string | null })
   );
 }
 
-function AuthenticatedCustomerApp({ user }: { user: FirebaseCustomer }) {
+function AuthenticatedCustomerApp({
+  user,
+  onTopUp,
+  isPaymentConfigured,
+  paymentMessage,
+}: {
+  user: FirebaseCustomer;
+  onTopUp: () => Promise<void>;
+  isPaymentConfigured: boolean;
+  paymentMessage: string | null;
+}) {
   const [customerData, setCustomerData] = useState<CustomerAppData>(
     createDefaultCustomerAppData(),
   );
+  const [walletBalance, setWalletBalance] = useState(0);
   const customerDataRef = useRef(customerData);
   customerDataRef.current = customerData;
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
@@ -176,6 +206,7 @@ function AuthenticatedCustomerApp({ user }: { user: FirebaseCustomer }) {
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const pushRegistration = useRef<PushRegistration | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -208,6 +239,36 @@ function AuthenticatedCustomerApp({ user }: { user: FirebaseCustomer }) {
     };
   }, [loadAttempt, user.email, user.uid]);
 
+  useEffect(
+    () =>
+      subscribeToWalletBalance(
+        user.uid,
+        setWalletBalance,
+        error => setCloudError(getErrorMessage(error)),
+      ),
+    [user.uid],
+  );
+
+  useEffect(() => {
+    let active = true;
+    const registration = startPushRegistration(error => {
+      if (active) {
+        setCloudError(getErrorMessage(error));
+      }
+    });
+    pushRegistration.current = registration;
+
+    return () => {
+      active = false;
+      registration.stop();
+      if (pushRegistration.current === registration) {
+        pushRegistration.current = null;
+      }
+    };
+  }, [user.uid]);
+
+  useEffect(() => subscribeToForegroundNotifications(), [user.uid]);
+
   useEffect(() => {
     if (loadState !== 'ready') {
       return;
@@ -238,6 +299,7 @@ function AuthenticatedCustomerApp({ user }: { user: FirebaseCustomer }) {
     try {
       await saveQueue.current;
       await saveCustomerAppData(user.uid, customerDataRef.current);
+      await pushRegistration.current?.unregister();
       await signOutCustomer();
     } catch (error) {
       setCloudError(getErrorMessage(error));
@@ -288,14 +350,25 @@ function AuthenticatedCustomerApp({ user }: { user: FirebaseCustomer }) {
   return (
     <AppNavigator
       customerData={customerData}
+      walletBalance={walletBalance}
       onChangeCustomerData={onChangeCustomerData}
+      onTopUp={onTopUp}
+      isPaymentConfigured={isPaymentConfigured}
+      paymentMessage={paymentMessage}
       onSignOut={onSignOut}
       cloudError={cloudError}
+      onBookRide={createRideRequest}
     />
   );
 }
 
-function App() {
+function AppContent({
+  onTopUp,
+  paymentMessage,
+}: {
+  onTopUp: () => Promise<void>;
+  paymentMessage: string | null;
+}) {
   const [currentUser, setCurrentUser] = useState<FirebaseCustomer | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -329,11 +402,98 @@ function App() {
           <Text style={styles.cloudLoadingText}>Checking your account…</Text>
         </View>
       ) : currentUser ? (
-        <AuthenticatedCustomerApp user={currentUser} />
+        <AuthenticatedCustomerApp
+          user={currentUser}
+          onTopUp={onTopUp}
+          isPaymentConfigured={isStripeConfigured}
+          paymentMessage={paymentMessage}
+        />
       ) : (
         <AuthenticationScreen initialError={authError} />
       )}
     </SafeAreaProvider>
+  );
+}
+
+function StripeApp() {
+  const { useStripe } = loadStripeSdk();
+  const {
+    handleURLCallback,
+    initPaymentSheet,
+    presentPaymentSheet,
+  } = useStripe();
+  const [paymentMessage, setPaymentMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleUrl = async (url: string | null | undefined) => {
+      if (url) {
+        await handleURLCallback(url);
+      }
+    };
+    const subscription = Linking.addEventListener('url', event => {
+      handleUrl(event.url).catch(error =>
+        setPaymentMessage(getErrorMessage(error)),
+      );
+    });
+    Linking.getInitialURL()
+      .then(handleUrl)
+      .catch(error => setPaymentMessage(getErrorMessage(error)));
+    return () => subscription.remove();
+  }, [handleURLCallback]);
+
+  const onTopUp = useCallback(async () => {
+    if (!isStripeConfigured) {
+      throw new Error('Stripe payments are not configured yet.');
+    }
+
+    setPaymentMessage(null);
+    const { paymentIntentClientSecret } = await createWalletTopUpIntent();
+    const { error: initializationError } = await initPaymentSheet({
+      paymentIntentClientSecret,
+      merchantDisplayName: 'RiderApp',
+      returnURL: 'riderapp://stripe-redirect',
+    });
+    if (initializationError) {
+      throw new Error(initializationError.message);
+    }
+
+    const { error } = await presentPaymentSheet();
+    if (error?.code === 'Canceled') {
+      return;
+    }
+    if (error) {
+      throw new Error(error.message);
+    }
+    setPaymentMessage(
+      'Payment submitted. Your balance updates after Stripe confirms it.',
+    );
+  }, [initPaymentSheet, presentPaymentSheet]);
+
+  return (
+    <AppContent onTopUp={onTopUp} paymentMessage={paymentMessage} />
+  );
+}
+
+function App() {
+  if (!isStripeConfigured) {
+    return (
+      <AppContent
+        onTopUp={async () => {
+          throw new Error('Stripe payments are not configured yet.');
+        }}
+        paymentMessage={null}
+      />
+    );
+  }
+
+  const { StripeProvider } = loadStripeSdk();
+  return (
+    <StripeProvider
+      publishableKey={stripePublishableKey}
+      urlScheme="riderapp"
+    >
+      <StripeApp />
+    </StripeProvider>
   );
 }
 

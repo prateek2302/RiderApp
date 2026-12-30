@@ -20,15 +20,28 @@ type AppNavigatorProps = {
   onChangeCustomerData: (
     update: (current: CustomerAppData) => CustomerAppData,
   ) => void;
+  walletBalance: number;
+  onTopUp: () => Promise<void>;
+  isPaymentConfigured: boolean;
+  paymentMessage: string | null;
   onSignOut: () => void;
   cloudError: string | null;
+  onBookRide: (
+    destination: string,
+    rideType: string,
+  ) => Promise<{ rideId: string; status: string }>;
 };
 
 function AppNavigator({
   customerData,
   onChangeCustomerData,
+  walletBalance,
+  onTopUp,
+  isPaymentConfigured,
+  paymentMessage,
   onSignOut,
   cloudError,
+  onBookRide,
 }: AppNavigatorProps) {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Ride');
@@ -109,18 +122,21 @@ function AppNavigator({
                   destination,
                 }))
               }
+              onBookRide={() =>
+                onBookRide(
+                  customerData.destination,
+                  customerData.selectedRide,
+                )
+              }
             />
           ) : activeTab === 'Activity' ? (
             <ActivityScreen onBookRide={() => setActiveTab('Ride')} />
           ) : activeTab === 'Wallet' ? (
             <WalletScreen
-              balance={customerData.walletBalance}
-              onAddFunds={() =>
-                onChangeCustomerData(current => ({
-                  ...current,
-                  walletBalance: current.walletBalance + 20,
-                }))
-              }
+              balance={walletBalance}
+              onTopUp={onTopUp}
+              isPaymentConfigured={isPaymentConfigured}
+              paymentMessage={paymentMessage}
             />
           ) : (
             <ProfileScreen
