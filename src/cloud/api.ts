@@ -1,7 +1,26 @@
+import {
+  addDoc,
+  collection,
+  serverTimestamp,
+} from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { requireFirebaseApp } from './firebase';
+import {
+  requireFirebaseApp,
+  requireFirebaseAuth,
+  requireFirestore,
+} from './firebase';
 
 const functions = () => getFunctions(requireFirebaseApp(), 'asia-south1');
+const rideFaresPaise = {
+  bike: 12000,
+  comfort: 25000,
+  xl: 40000,
+} as const;
+type RideType = keyof typeof rideFaresPaise;
+
+function isRideType(value: string): value is RideType {
+  return Object.prototype.hasOwnProperty.call(rideFaresPaise, value);
+}
 
 export async function createWalletTopUpIntent() {
   const createIntent = httpsCallable<
@@ -20,12 +39,30 @@ export async function createRideRequest(
   destination: string,
   rideType: string,
 ) {
-  const createRide = httpsCallable<
-    { destination: string; rideType: string },
-    { rideId: string; status: string }
-  >(functions(), 'createRideRequest');
-  const result = await createRide({ destination, rideType });
-  return result.data;
+  const customer = requireFirebaseAuth().currentUser;
+  if (!customer) {
+    throw new Error('Sign in to request a ride.');
+  }
+  if (
+    typeof destination !== 'string' ||
+    destination.trim().length === 0 ||
+    destination.trim().length > 200 ||
+    !isRideType(rideType)
+  ) {
+    throw new Error('Invalid ride request.');
+  }
+
+  const ride = await addDoc(collection(requireFirestore(), 'rides'), {
+    customerId: customer.uid,
+    destination: destination.trim(),
+    rideType,
+    farePaise: rideFaresPaise[rideType],
+    currency: 'inr',
+    status: 'requested',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return { rideId: ride.id, status: 'requested' };
 }
 
 export async function registerPushToken(

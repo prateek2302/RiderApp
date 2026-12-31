@@ -14,22 +14,22 @@ export function ActivityScreen({
       ? [
           {
             date: 'TODAY · 10:42 AM',
-            from: 'The Hoxton',
-            to: 'The High Line',
+            from: 'The Leela Palace',
+            to: 'MG Road',
             price: '₹250',
             kind: 'Comfort',
           },
           {
             date: 'MON, OCT 23 · 8:16 PM',
-            from: 'Soho House',
-            to: 'Home · Brooklyn',
+            from: 'Indiranagar',
+            to: 'Home · Koramangala',
             price: '₹400',
             kind: 'XL',
           },
           {
             date: 'SUN, OCT 22 · 2:05 PM',
-            from: 'Union Square',
-            to: 'Little Island',
+            from: 'Cubbon Park',
+            to: 'UB City',
             price: '₹120',
             kind: 'Bike',
           },
@@ -37,8 +37,8 @@ export function ActivityScreen({
       : [
           {
             date: 'TOMORROW · 9:15 AM',
-            from: 'Home · Brooklyn',
-            to: 'JFK Airport',
+            from: 'Home · Koramangala',
+            to: 'Kempegowda Airport',
             price: '₹650',
             kind: 'Comfort',
           },

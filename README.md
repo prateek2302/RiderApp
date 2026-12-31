@@ -5,12 +5,12 @@ uses Firebase Authentication, Cloud Firestore, and Node.js Cloud Functions.
 Stripe PaymentSheet is wired for a fixed ₹1,849 wallet top-up, and Firebase
 Cloud Messaging (FCM) handles ride, payment, and promotion notifications.
 
-The app can submit ride requests and accept server-managed ride status changes,
-but it does not include driver dispatch or live maps/location. Sample fares,
-past trips, rewards, and promotions are not a live transport service. Wallet
-funds are credited only after Stripe confirms payment through a verified
-webhook. Ride fares are not charged by this integration. Firebase Storage and
-file uploads are not currently used.
+The app can submit authenticated ride requests directly to Firestore and accept
+server-managed ride status changes, but it does not include driver dispatch or
+live maps/location. Sample fares, past trips, rewards, and promotions are not a
+live transport service. Wallet funds are credited only after Stripe confirms
+payment through a verified webhook. Ride fares are not charged by this
+integration. Firebase Storage and file uploads are not currently used.
 
 ## Features
 
@@ -20,7 +20,7 @@ file uploads are not currently used.
   destination synchronized to Firestore across signed-in devices
 - Choose Bike, Comfort, or XL; the selected vehicle is reflected in the map
   illustration and sample booking card
-- Create an authenticated server-side ride request and receive status updates
+- Create an authenticated Firestore ride request and receive status updates
   from a trusted dispatch API
 - Edit profile details, saved places, and ride preferences
 - Add ₹1,849 to the wallet using Stripe PaymentSheet
@@ -82,9 +82,9 @@ Run `pod install` again after changing native dependencies or the Podfile.
 
 The app's current Firebase project is `riderapp-5ab03`. Email/Password
 authentication is enabled, and its default Cloud Firestore database is in
-`asia-south1` (Mumbai). The rules in `firestore.rules` were updated for
-customer-owned profile data, read-only wallet and ride records, and server-only
-payment/promotion records.
+`asia-south1` (Mumbai). The rules in `firestore.rules` cover customer-owned
+profile data, validated customer ride creation, read-only wallet records, and
+server-only payment/promotion records.
 
 Cloud Functions deployment requires the Firebase **Blaze** plan and a linked
 billing account. The existing project is on Spark; it must be upgraded before
@@ -111,8 +111,9 @@ For a different Firebase project, or to enable native push delivery:
 The native Firebase files are ignored by Git. Never commit them if your
 organization treats their configuration as private.
 
-The project is currently on Spark, so publish the new access rules separately
-before using the wallet screen:
+The project is currently on Spark. The checked-in rules have been published
+for this project. For a different Firebase project, publish them before using
+ride requests or the wallet screen:
 
 ```sh
 firebase deploy --only firestore:rules
@@ -120,9 +121,10 @@ firebase deploy --only firestore:rules
 
 Customer-editable data lives in `customers/{userId}`. The app reads
 `wallets/{userId}` and its transaction subcollection, but only server code can
-write those documents. The client cannot set its own wallet balance. Ride
-documents are likewise server-written and customer-readable. Do not loosen the
-included rules to public access.
+write those documents. The client cannot set its own wallet balance. Signed-in
+customers can create only their own validated ride requests; clients cannot
+change or delete ride documents. Do not loosen the included rules to public
+access.
 
 Firebase client configuration, including its API key, is included in the app
 bundle by design; it is not an Admin credential. Never put Firebase Admin
@@ -132,10 +134,11 @@ App Check is not currently configured.
 ## Node.js API and ride status
 
 The Firebase Functions source is in `functions/src/index.ts`; Functions run in
-`asia-south1`. The app uses authenticated callable functions to create a ride
-request and register/unregister the signed-in customer's FCM device token. A
-ride request is recorded with status `requested`; a real driver or dispatcher
-must still be integrated to progress it.
+`asia-south1`. Ride requests are created directly in Firestore and recorded
+with status `requested`, so ride submission does not require Cloud Functions
+or the Blaze plan. Registering/unregistering the signed-in customer's FCM
+device token still uses callable functions. A real driver or dispatcher must
+still be integrated to progress ride requests.
 
 An external, trusted dispatch service can update a ride by calling the
 `updateRideStatus` HTTPS function with the `DISPATCH_API_SECRET` bearer token.

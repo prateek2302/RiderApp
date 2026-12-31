@@ -179,10 +179,10 @@ function RideScreen({
           <View style={[styles.route, styles.routeFour]} />
 
           <View style={styles.mapLabelOne}>
-            <Text style={styles.mapLabel}>CHELSEA</Text>
+            <Text style={styles.mapLabel}>INDIRANAGAR</Text>
           </View>
           <View style={styles.mapLabelTwo}>
-            <Text style={styles.mapLabel}>WEST VILLAGE</Text>
+            <Text style={styles.mapLabel}>KORAMANGALA</Text>
           </View>
 
           <View style={styles.originMarker}>
@@ -250,7 +250,7 @@ function RideScreen({
         <View style={styles.locationFields}>
           <View style={styles.locationField}>
             <Text style={styles.locationLabel}>PICKUP</Text>
-            <Text style={styles.locationValue}>Current location</Text>
+            <Text style={styles.locationValue}>Bangalore, Karnataka</Text>
           </View>
           <View style={styles.fieldDivider} />
           <View style={styles.locationField}>
@@ -272,9 +272,9 @@ function RideScreen({
           style={styles.swapButton}
           onPress={() =>
             onChangeDestination(
-              destination === 'The High Line'
-                ? 'Current location'
-                : 'The High Line',
+              destination === 'MG Road'
+                ? 'Bangalore, Karnataka'
+                : 'MG Road',
             )
           }
         >

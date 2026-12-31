@@ -6,6 +6,43 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    function isValidRideRequest() {
+      let data = request.resource.data;
+      return request.auth != null &&
+        data.keys().hasAll([
+          'customerId',
+          'destination',
+          'rideType',
+          'farePaise',
+          'currency',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerId',
+          'destination',
+          'rideType',
+          'farePaise',
+          'currency',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.customerId == request.auth.uid &&
+        data.destination is string &&
+        data.destination.size() > 0 &&
+        data.destination.size() <= 200 &&
+        data.rideType in ['bike', 'comfort', 'xl'] &&
+        ((data.rideType == 'bike' && data.farePaise == 12000) ||
+          (data.rideType == 'comfort' && data.farePaise == 25000) ||
+          (data.rideType == 'xl' && data.farePaise == 40000)) &&
+        data.currency == 'inr' &&
+        data.status == 'requested' &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
     match /customers/{userId} {
       allow read, write: if owns(userId);
     }
@@ -23,7 +60,8 @@ service cloud.firestore {
     match /rides/{rideId} {
       allow read: if request.auth != null &&
         resource.data.customerId == request.auth.uid;
-      allow write: if false;
+      allow create: if isValidRideRequest();
+      allow update, delete: if false;
     }
 
     match /{document=**} {

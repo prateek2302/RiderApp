@@ -32,8 +32,8 @@ export function createDefaultCustomerAppData(email = 'alex.morgan@email.com') {
       email,
     },
     places: {
-      Home: 'Brooklyn, NY',
-      Work: 'Manhattan, NY',
+      Home: 'Koramangala, Bangalore',
+      Work: 'Indiranagar, Bangalore',
       Favorite: '',
     },
     preferences: {
@@ -42,7 +42,7 @@ export function createDefaultCustomerAppData(email = 'alex.morgan@email.com') {
       extraLuggage: false,
     },
     selectedRide: 'comfort',
-    destination: 'The High Line',
+    destination: 'MG Road',
   } satisfies CustomerAppData;
 }
 
