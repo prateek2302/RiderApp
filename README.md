@@ -5,13 +5,14 @@ uses Firebase Authentication, Cloud Firestore, and Node.js Cloud Functions.
 Stripe PaymentSheet is wired for a fixed ₹1,849 wallet top-up, and Firebase
 Cloud Messaging (FCM) handles ride, payment, and promotion notifications.
 
-The app can submit authenticated ride requests directly to Firestore and accept
-server-managed ride status changes, and its ride screen uses live maps centered
-on the device's current location (Google Maps on Android and Apple Maps on iOS).
-It does not include driver dispatch. Sample fares, past trips, rewards, and
-promotions are not a live transport service. Wallet funds are credited only
-after Stripe confirms payment through a verified webhook. Ride fares are not
-charged by this integration. Firebase Storage and file uploads are not
+The app submits authenticated ride requests directly to Firestore. Ride status
+can be progressed by an enabled driver in the app or by a trusted server
+dispatcher. The ride screen uses live maps centered on the device's current
+location (Google Maps on Android and Apple Maps on iOS). Dispatch is manual;
+automatic driver matching is not included. Sample fares, past trips, rewards,
+and promotions are not a live transport service. Wallet funds are credited
+only after Stripe confirms payment through a verified webhook. Ride fares are
+not charged by this integration. Firebase Storage and file uploads are not
 currently used.
 
 ## Features
@@ -22,13 +23,14 @@ currently used.
   destination synchronized to Firestore across signed-in devices
 - View a live map centered on the device location, with map pan and zoom
 - Choose Bike, Comfort, or XL for a ride request
-- Create an authenticated Firestore ride request and receive status updates
-  from a trusted dispatch API
+- Create an authenticated Firestore ride request that an enabled driver can
+  accept and progress in real time
 - Edit profile details, saved places, and ride preferences
 - Add ₹1,849 to the wallet using Stripe PaymentSheet
 - Receive push notifications for ride status, confirmed top-ups, and promotions
 - Browse sample past and upcoming trips and help FAQs
-- Navigate between Ride, Activity, Wallet, and Profile using a four-tab bar
+- Navigate between Ride, Activity, Wallet, and Profile using a four-tab bar;
+  enabled driver accounts also see the Driver tab
 - Use the app with Android or iOS safe-area layouts and screen transitions
 
 ## Tech stack
@@ -57,6 +59,8 @@ For native development, install:
 - **iOS (macOS):** Xcode, Xcode Command Line Tools, Ruby, Bundler, and
   CocoaPods
 - **Recommended:** Watchman on macOS
+- **Firebase operations:** Firebase CLI, for publishing Firestore rules and
+  indexes
 
 If you use `nvm`, install and select the repository's Node version:
 
@@ -92,13 +96,42 @@ signing certificate, and note that Google Maps Platform may charge for usage.
 The app requests location access while the ride screen is open. If access is
 denied or location is unavailable, the map remains centered on Bangalore.
 
+## Manual driver dispatch
+
+Driver accounts are provisioned by a project administrator; creating a normal
+customer account does not grant driver access.
+
+1. In Firebase Authentication, create or select the driver's account and copy
+   its user ID.
+2. In Cloud Firestore, create `drivers/<user-id>` with these fields:
+   - `active`: `true`
+   - `displayName`: the name drivers should see in the customer ride status
+   - `currentRideId`: `null`
+3. Validate the rules locally and publish the updated rules and customer
+   ride-status index:
+
+   ```sh
+   npm run test:firestore-rules
+   firebase deploy --only firestore:rules,firestore:indexes
+   ```
+
+4. The driver signs in to the app with that account. The **Driver** tab shows
+   pending requests; accepting one assigns it to that driver. The driver can
+   then mark it as arriving, in progress, and completed. A driver can have only
+   one active assignment at a time.
+
+Customers see the active ride status update in real time. If no enabled driver
+accepts a request, it remains in `requested`; this flow does not automatically
+match or notify drivers. Publishing rules and indexes does not deploy Cloud
+Functions or change the Firebase billing plan.
+
 ## Firebase and native app setup
 
 The app's current Firebase project is `riderapp-5ab03`. Email/Password
 authentication is enabled, and its default Cloud Firestore database is in
 `asia-south1` (Mumbai). The rules in `firestore.rules` cover customer-owned
-profile data, validated customer ride creation, read-only wallet records, and
-server-only payment/promotion records.
+profile data, validated customer ride creation, provisioned driver ride
+dispatch, read-only wallet records, and server-only payment/promotion records.
 
 Cloud Functions deployment requires the Firebase **Blaze** plan and a linked
 billing account. The existing project is on Spark; it must be upgraded before
@@ -117,7 +150,8 @@ For a different Firebase project, or to enable native push delivery:
    `google-services.json` into `android/app/`.
 6. Register an **iOS app** with bundle ID `com.riderapp`. Add its
    `GoogleService-Info.plist` to the `RiderApp` Xcode target.
-7. Publish `firestore.rules` using **Firestore Database → Rules**.
+7. Publish `firestore.rules` and `firestore.indexes.json` before enabling
+   ride dispatch.
 8. For iOS push delivery, enable **Push Notifications** and **Background Modes**
    (Remote notifications and Background fetch) for the app's Apple Developer
    identifier, then upload an APNs authentication key in Firebase Console.
@@ -125,12 +159,12 @@ For a different Firebase project, or to enable native push delivery:
 The native Firebase files are ignored by Git. Never commit them if your
 organization treats their configuration as private.
 
-The project is currently on Spark. The checked-in rules have been published
-for this project. For a different Firebase project, publish them before using
-ride requests or the wallet screen:
+The project is currently on Spark. The updated rules and index definitions in
+this checkout have not yet been published. Publish them before using manual
+driver dispatch; this does not require Blaze or change the billing plan:
 
 ```sh
-firebase deploy --only firestore:rules
+firebase deploy --only firestore:rules,firestore:indexes
 ```
 
 Customer-editable data lives in `customers/{userId}`. The app reads
@@ -151,8 +185,9 @@ The Firebase Functions source is in `functions/src/index.ts`; Functions run in
 `asia-south1`. Ride requests are created directly in Firestore and recorded
 with status `requested`, so ride submission does not require Cloud Functions
 or the Blaze plan. Registering/unregistering the signed-in customer's FCM
-device token still uses callable functions. A real driver or dispatcher must
-still be integrated to progress ride requests.
+device token still uses callable functions. Enabled drivers can progress rides
+in the app using Firestore transactions after the driver profile and updated
+rules are provisioned. This does not automatically match or notify drivers.
 
 An external, trusted dispatch service can update a ride by calling the
 `updateRideStatus` HTTPS function with the `DISPATCH_API_SECRET` bearer token.
@@ -247,8 +282,9 @@ Profile details, saved places, ride preferences, selected ride, and destination
 are saved in Firestore. Wallet balances and transactions are server-owned and
 read separately from that customer profile data. Activity entries, map
 illustrations, sample INR fares, rewards, and help content remain demo data.
-Booking creates a server record, but there is no driver dispatch, live
-location, ride-fare charging, or operational support service yet.
+Booking creates a Firestore record, and enabled drivers can progress rides
+manually. There is no automatic driver matching, live driver location,
+ride-fare charging, or operational support service yet.
 
 ## Run the app
 
@@ -292,6 +328,7 @@ press **Run**.
 | `npm run android` | Build and run the Android app |
 | `npm run ios` | Build and run the iOS app |
 | `npm test` | Run the Jest test suite |
+| `npm run test:firestore-rules` | Validate Firestore access rules in the emulator |
 | `npm run lint` | Run ESLint |
 | `npx tsc --noEmit` | Type-check the TypeScript files |
 | `npm run functions:install` | Install Node.js API dependencies |
@@ -303,14 +340,15 @@ press **Run**.
 
 ```text
 App.tsx                    Authentication, customer data loading and saving
-src/AppNavigator.tsx       Four-tab navigation
-src/screens/               Ride, Activity, Wallet, and Profile screens
+src/AppNavigator.tsx       Conditional customer and driver navigation
+src/screens/               Ride, Driver, Activity, Wallet, and Profile screens
 src/components/             Shared screen components
 src/cloud/auth.ts           Firebase account operations
 src/cloud/firebase.ts       Firebase initialization and persistence
 src/cloud/firebaseConfig.ts Firebase client configuration
 src/cloud/customerData.ts   Customer data and server-owned wallet reads
 src/cloud/api.ts            Callable Function client
+src/cloud/rideDispatch.ts   Live driver and customer ride status
 src/cloud/notifications.ts  FCM permission and token registration
 src/cloud/paymentConfig.ts  Stripe publishable key and top-up amount
 src/customerData.ts         Customer data types, defaults, and validation

@@ -34,6 +34,12 @@ import {
   subscribeToWalletBalance,
 } from './src/cloud/customerData';
 import {
+  subscribeToCustomerActiveRide,
+  subscribeToDriverProfile,
+  type DriverProfile,
+  type RideRecord,
+} from './src/cloud/rideDispatch';
+import {
   startPushRegistration,
   subscribeToForegroundNotifications,
   type PushRegistration,
@@ -197,6 +203,10 @@ function AuthenticatedCustomerApp({
     createDefaultCustomerAppData(),
   );
   const [walletBalance, setWalletBalance] = useState(0);
+  const [driverProfile, setDriverProfile] = useState<DriverProfile | null>(
+    null,
+  );
+  const [activeRide, setActiveRide] = useState<RideRecord | null>(null);
   const customerDataRef = useRef(customerData);
   customerDataRef.current = customerData;
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
@@ -245,6 +255,22 @@ function AuthenticatedCustomerApp({
         user.uid,
         setWalletBalance,
         error => setCloudError(getErrorMessage(error)),
+      ),
+    [user.uid],
+  );
+
+  useEffect(
+    () =>
+      subscribeToDriverProfile(user.uid, setDriverProfile, error =>
+        setCloudError(getErrorMessage(error)),
+      ),
+    [user.uid],
+  );
+
+  useEffect(
+    () =>
+      subscribeToCustomerActiveRide(user.uid, setActiveRide, error =>
+        setCloudError(getErrorMessage(error)),
       ),
     [user.uid],
   );
@@ -350,6 +376,8 @@ function AuthenticatedCustomerApp({
   return (
     <AppNavigator
       customerData={customerData}
+      driverProfile={driverProfile}
+      activeRide={activeRide}
       walletBalance={walletBalance}
       onChangeCustomerData={onChangeCustomerData}
       onTopUp={onTopUp}

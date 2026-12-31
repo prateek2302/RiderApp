@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import Geolocation from '@react-native-community/geolocation';
 import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
+import type { RideRecord, RideStatus } from '../cloud/rideDispatch';
 import { colors, rides } from '../theme';
 import { styles } from '../styles';
 
@@ -42,6 +43,14 @@ const months = [
 const MIN_MAP_ZOOM = 12;
 const MAX_MAP_ZOOM = 20;
 const INITIAL_MAP_ZOOM = 15;
+const rideStatusLabels: Record<RideStatus, string> = {
+  requested: 'Waiting for a driver',
+  accepted: 'A driver accepted your ride',
+  driver_arriving: 'Your driver is on the way',
+  in_progress: 'Your ride is in progress',
+  completed: 'Ride completed',
+  cancelled: 'Ride cancelled',
+};
 const BANGALORE_MAP_REGION = {
   latitude: 12.9716,
   longitude: 77.5946,
@@ -78,12 +87,14 @@ async function requestLocationPermission() {
 }
 
 function RideScreen({
+  currentRide,
   selectedRide,
   destination,
   onSelectRide,
   onChangeDestination,
   onBookRide,
 }: {
+  currentRide: RideRecord | null;
   selectedRide: string;
   destination: string;
   onSelectRide: (ride: string) => void;
@@ -483,6 +494,18 @@ function RideScreen({
           {bookingError}
         </Text>
       )}
+      {currentRide && (
+        <View style={styles.activeRideCard}>
+          <Text style={styles.driverSectionLabel}>CURRENT RIDE</Text>
+          <Text style={styles.driverRideDestination}>
+            {currentRide.destination}
+          </Text>
+          <Text style={styles.driverRideDetails}>
+            {rideStatusLabels[currentRide.status]}
+            {currentRide.driverName ? ` · ${currentRide.driverName}` : ''}
+          </Text>
+        </View>
+      )}
       {bookingMessage && (
         <Text accessibilityRole="alert" style={styles.pageSubtitle}>
           {bookingMessage}
@@ -491,16 +514,14 @@ function RideScreen({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Request ${activeRide.name} ride`}
-        disabled={!destination.trim() || isSubmitting}
+        disabled={!destination.trim() || isSubmitting || currentRide !== null}
         onPress={async () => {
           setIsSubmitting(true);
           setBookingError(null);
           setBookingMessage(null);
           try {
             const ride = await onBookRide();
-            setBookingMessage(
-              `Ride request ${ride.rideId} was sent. Waiting for dispatch.`,
-            );
+            setBookingMessage(`Ride request ${ride.rideId} was sent.`);
           } catch (error) {
             setBookingError(
               error instanceof Error ? error.message : 'Unable to request a ride.',
@@ -512,7 +533,8 @@ function RideScreen({
         style={({ pressed }) => [
           styles.bookButton,
           pressed && styles.bookButtonPressed,
-          (!destination.trim() || isSubmitting) && styles.bookButtonDisabled,
+          (!destination.trim() || isSubmitting || currentRide !== null) &&
+            styles.bookButtonDisabled,
         ]}
       >
         {isSubmitting ? (
@@ -521,7 +543,11 @@ function RideScreen({
           <Text style={styles.bookButtonArrow}>↗</Text>
         )}
         <Text style={styles.bookButtonText}>
-          {isSubmitting ? 'Sending request...' : `Request ${activeRide.name}`}
+          {isSubmitting
+            ? 'Sending request...'
+            : currentRide
+              ? 'Ride already requested'
+              : `Request ${activeRide.name}`}
         </Text>
         <Text style={styles.bookButtonPrice}>{activeRide.price}</Text>
       </Pressable>

@@ -9,14 +9,18 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ActivityScreen from './screens/ActivityScreen';
+import DriverScreen from './screens/DriverScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import RideScreen from './screens/RideScreen';
 import WalletScreen from './screens/WalletScreen';
 import { styles } from './styles';
+import type { DriverProfile, RideRecord } from './cloud/rideDispatch';
 import type { CustomerAppData } from './customerData';
 
 type AppNavigatorProps = {
   customerData: CustomerAppData;
+  driverProfile: DriverProfile | null;
+  activeRide: RideRecord | null;
   onChangeCustomerData: (
     update: (current: CustomerAppData) => CustomerAppData,
   ) => void;
@@ -34,6 +38,8 @@ type AppNavigatorProps = {
 
 function AppNavigator({
   customerData,
+  driverProfile,
+  activeRide,
   onChangeCustomerData,
   walletBalance,
   onTopUp,
@@ -47,6 +53,9 @@ function AppNavigator({
   const [activeTab, setActiveTab] = useState('Ride');
   const tabs = [
     { label: 'Ride', icon: '⌂', labelText: 'Ride' },
+    ...(driverProfile
+      ? [{ label: 'Driver', icon: '↗', labelText: 'Driver' }]
+      : []),
     { label: 'Activity', icon: '◷', labelText: 'Activity' },
     { label: 'Wallet', icon: '▱', labelText: 'Wallet' },
     { label: 'Profile', icon: '◉', labelText: 'Profile' },
@@ -64,6 +73,12 @@ function AppNavigator({
     transition.start();
     return () => transition.stop();
   }, [activeTab, screenTransition]);
+
+  useEffect(() => {
+    if (!driverProfile && activeTab === 'Driver') {
+      setActiveTab('Ride');
+    }
+  }, [activeTab, driverProfile]);
 
   return (
     <View style={[styles.screen, { paddingTop: Math.max(insets.top, 8) }]}>
@@ -110,6 +125,7 @@ function AppNavigator({
             <RideScreen
               selectedRide={customerData.selectedRide}
               destination={customerData.destination}
+              currentRide={activeRide}
               onSelectRide={selectedRide =>
                 onChangeCustomerData(current => ({
                   ...current,
@@ -129,6 +145,8 @@ function AppNavigator({
                 )
               }
             />
+          ) : activeTab === 'Driver' && driverProfile ? (
+            <DriverScreen driverProfile={driverProfile} />
           ) : activeTab === 'Activity' ? (
             <ActivityScreen onBookRide={() => setActiveTab('Ride')} />
           ) : activeTab === 'Wallet' ? (

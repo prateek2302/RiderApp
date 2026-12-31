@@ -17,6 +17,11 @@ let mockAuthUser: { uid: string; email: string } | null = {
 let mockWalletBalanceCallback: ((balance: number) => void) | null = null;
 let mockIsStripeConfigured = false;
 let mockAnimateMapCamera: jest.Mock;
+let mockDriverProfile: {
+  userId: string;
+  displayName: string;
+  currentRideId: string | null;
+} | null = null;
 
 jest.mock('../src/cloud/firebase', () => ({
   isFirebaseConfigured: true,
@@ -47,6 +52,30 @@ jest.mock('../src/cloud/customerData', () => ({
     onBalance(0);
     return jest.fn();
   },
+}));
+
+jest.mock('../src/cloud/rideDispatch', () => ({
+  subscribeToDriverProfile: (
+    _userId: string,
+    onProfile: (profile: unknown) => void,
+  ) => {
+    onProfile(mockDriverProfile);
+    return jest.fn();
+  },
+  subscribeToCustomerActiveRide: (
+    _userId: string,
+    onRide: (ride: unknown) => void,
+  ) => {
+    onRide(null);
+    return jest.fn();
+  },
+  subscribeToDriverQueue: (onRides: (rides: unknown[]) => void) => {
+    onRides([]);
+    return jest.fn();
+  },
+  subscribeToRide: jest.fn(() => jest.fn()),
+  acceptRide: jest.fn().mockResolvedValue(undefined),
+  advanceAssignedRide: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('../src/cloud/api', () => ({
@@ -156,6 +185,7 @@ beforeEach(() => {
   mockWalletBalanceCallback = null;
   mockIsStripeConfigured = true;
   mockAnimateMapCamera = jest.fn();
+  mockDriverProfile = null;
   jest.clearAllMocks();
   jest.spyOn(Animated, 'timing').mockImplementation(() => ({
     start: callback => {
@@ -211,6 +241,34 @@ test('opens directly to the customer ride-booking home screen', async () => {
   ).toBe(true);
 
   await ReactTestRenderer.act(() => app?.unmount());
+});
+
+test('shows driver requests only for an active driver account', async () => {
+  mockDriverProfile = {
+    userId: 'driver-1',
+    displayName: 'Sam Driver',
+    currentRideId: null,
+  };
+  const app = await renderApp();
+
+  await ReactTestRenderer.act(() =>
+    app.root.findByProps({ accessibilityLabel: 'Go to Driver' }).props
+      .onPress(),
+  );
+  expect(
+    app.root
+      .findAllByType(Text)
+      .some(text => text.props.children === 'Driver requests'),
+  ).toBe(true);
+  expect(
+    app.root.findAllByType(Text).some(
+      text =>
+        text.props.children ===
+        'No ride requests right now. New requests will appear here.',
+    ),
+  ).toBe(true);
+
+  await ReactTestRenderer.act(() => app.unmount());
 });
 
 test('creates a Firebase account from the email sign-up form', async () => {
