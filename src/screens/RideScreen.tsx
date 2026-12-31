@@ -4,11 +4,15 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
+  PermissionsAndroid,
+  Platform,
   Pressable,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import Geolocation from '@react-native-community/geolocation';
+import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
 import { colors, rides } from '../theme';
 import { styles } from '../styles';
 
@@ -35,11 +39,42 @@ const months = [
   'November',
   'December',
 ];
+const MIN_MAP_ZOOM = 12;
+const MAX_MAP_ZOOM = 20;
+const INITIAL_MAP_ZOOM = 15;
+const BANGALORE_MAP_REGION = {
+  latitude: 12.9716,
+  longitude: 77.5946,
+  latitudeDelta: 0.03,
+  longitudeDelta: 0.03,
+};
 
 function formatRideDate(date: Date) {
   return `${weekdays[date.getDay()]}, ${
     months[date.getMonth()]
   } ${date.getDate()}`.toUpperCase();
+}
+
+async function requestLocationPermission() {
+  if (Platform.OS === 'android') {
+    const permissions = await PermissionsAndroid.requestMultiple([
+      PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+      PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+    ]);
+    return (
+      permissions[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] ===
+        PermissionsAndroid.RESULTS.GRANTED ||
+      permissions[PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION] ===
+        PermissionsAndroid.RESULTS.GRANTED
+    );
+  }
+
+  return new Promise<boolean>(resolve => {
+    Geolocation.requestAuthorization(
+      () => resolve(true),
+      () => resolve(false),
+    );
+  });
 }
 
 function RideScreen({
@@ -59,10 +94,86 @@ function RideScreen({
   const [bookingMessage, setBookingMessage] = useState<string | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [mapZoomLevel, setMapZoomLevel] = useState(INITIAL_MAP_ZOOM);
+  const [hasLocationPermission, setHasLocationPermission] = useState(false);
+  const [mapLocationMessage, setMapLocationMessage] =
+    useState('Finding your location…');
+  const [deviceLocation, setDeviceLocation] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [isMapReady, setIsMapReady] = useState(false);
+  const mapRef = useRef<MapView | null>(null);
+  const mapZoomRef = useRef(INITIAL_MAP_ZOOM);
   const entrances = useRef(
     [0, 1, 2, 3].map(() => new Animated.Value(0)),
   ).current;
   const beacon = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let isActive = true;
+    const locateDevice = async () => {
+      try {
+        const permissionGranted = await requestLocationPermission();
+        if (!isActive) {
+          return;
+        }
+        setHasLocationPermission(permissionGranted);
+        if (!permissionGranted) {
+          setMapLocationMessage(
+            'Location permission denied. Showing Bangalore.',
+          );
+          return;
+        }
+
+        Geolocation.getCurrentPosition(
+          position => {
+            if (!isActive) {
+              return;
+            }
+            setDeviceLocation({
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+            });
+            setMapLocationMessage('Showing your current location.');
+          },
+          error => {
+            if (isActive) {
+              setMapLocationMessage(
+                `Location unavailable: ${error.message}`,
+              );
+            }
+          },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+        );
+      } catch (error) {
+        if (isActive) {
+          setMapLocationMessage(
+            error instanceof Error
+              ? `Location unavailable: ${error.message}`
+              : 'Unable to request location permission.',
+          );
+        }
+      }
+    };
+
+    locateDevice();
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isMapReady && deviceLocation) {
+      mapRef.current?.animateCamera(
+        {
+          center: deviceLocation,
+          zoom: mapZoomRef.current,
+        },
+        { duration: 700 },
+      );
+    }
+  }, [deviceLocation, isMapReady]);
 
   useEffect(() => {
     let midnightTimeout: ReturnType<typeof setTimeout>;
@@ -144,12 +255,15 @@ function RideScreen({
   });
 
   const activeRide = rides.find(ride => ride.id === selectedRide) ?? rides[1];
-  const mapVehicle =
-    selectedRide === 'bike'
-      ? { label: 'Bike', icon: '🚲' }
-      : selectedRide === 'xl'
-        ? { label: 'XL', icon: '🚐' }
-        : { label: 'Comfort', icon: '🚘' };
+  const adjustMapZoom = (change: number) => {
+    const nextZoom = Math.min(
+      MAX_MAP_ZOOM,
+      Math.max(MIN_MAP_ZOOM, mapZoomLevel + change),
+    );
+    mapZoomRef.current = nextZoom;
+    setMapZoomLevel(nextZoom);
+    mapRef.current?.animateCamera({ zoom: nextZoom }, { duration: 250 });
+  };
 
   return (
     <>
@@ -163,77 +277,85 @@ function RideScreen({
 
       <Animated.View style={[styles.mapCard, enterStyle(1)]}>
         <View style={styles.mapCanvas}>
-          <View style={[styles.mapBlock, styles.blockOne]} />
-          <View style={[styles.mapBlock, styles.blockTwo]} />
-          <View style={[styles.mapBlock, styles.blockThree]} />
-          <View style={[styles.mapBlock, styles.blockFour]} />
-          <View style={[styles.mapBlock, styles.blockFive]} />
-          <View style={[styles.road, styles.roadOne]} />
-          <View style={[styles.road, styles.roadTwo]} />
-          <View style={[styles.road, styles.roadThree]} />
-          <View style={[styles.road, styles.roadFour]} />
-          <View style={[styles.road, styles.roadFive]} />
-          <View style={[styles.route, styles.routeOne]} />
-          <View style={[styles.route, styles.routeTwo]} />
-          <View style={[styles.route, styles.routeThree]} />
-          <View style={[styles.route, styles.routeFour]} />
-
-          <View style={styles.mapLabelOne}>
-            <Text style={styles.mapLabel}>INDIRANAGAR</Text>
-          </View>
-          <View style={styles.mapLabelTwo}>
-            <Text style={styles.mapLabel}>KORAMANGALA</Text>
-          </View>
-
-          <View style={styles.originMarker}>
-            <Animated.View
-              style={[
-                styles.originPulse,
-                {
-                  opacity: beacon.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.2, 0.06],
-                  }),
-                  transform: [
-                    {
-                      scale: beacon.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0.9, 1.8],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            />
-            <View style={styles.originDot} />
-          </View>
-          <View style={styles.destinationMarker}>
-            <Text style={styles.destinationMarkerText}>✦</Text>
-          </View>
-          <View
-            accessibilityLabel={`${mapVehicle.label} shown on map`}
-            style={styles.driverMarker}
-          >
-            <Text style={styles.driverMarkerText}>{mapVehicle.icon}</Text>
-          </View>
+          <MapView
+            accessibilityLabel="Live Google map"
+            initialRegion={BANGALORE_MAP_REGION}
+            onMapReady={() => setIsMapReady(true)}
+            onRegionChangeComplete={region => {
+              if (region.latitudeDelta <= 0) {
+                return;
+              }
+              const nextZoom = Math.min(
+                MAX_MAP_ZOOM,
+                Math.max(
+                  MIN_MAP_ZOOM,
+                  Math.round(Math.log2(360 / region.latitudeDelta)),
+                ),
+              );
+              mapZoomRef.current = nextZoom;
+              setMapZoomLevel(current =>
+                current === nextZoom ? current : nextZoom,
+              );
+            }}
+            provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+            ref={mapRef}
+            showsUserLocation={hasLocationPermission}
+            style={styles.liveMap}
+            userLocationPriority="balanced"
+          />
 
           <View style={styles.mapTopPill}>
             <View style={styles.liveDot} />
-            <Text style={styles.mapTopPillText}>SAMPLE MAP</Text>
+            <Text style={styles.mapTopPillText}>LIVE MAP</Text>
           </View>
           <View style={styles.mapBottomPill}>
             <View style={styles.mapBottomIcon}>
               <Text style={styles.mapBottomIconText}>⌖</Text>
             </View>
             <View>
-              <Text style={styles.mapBottomTitle}>Illustrative preview</Text>
-              <Text style={styles.mapBottomSubtitle}>
-                No live drivers connected
+              <Text style={styles.mapBottomTitle}>
+                {deviceLocation ? 'Your location' : 'Bangalore'}
+              </Text>
+              <Text numberOfLines={1} style={styles.mapBottomSubtitle}>
+                {mapLocationMessage}
               </Text>
             </View>
             <Text style={styles.mapBottomArrow}>↗</Text>
           </View>
-          <Text style={styles.mapScale}>0.4 MI</Text>
+          <View style={styles.mapZoomControls}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Zoom in map"
+              accessibilityState={{
+                disabled: mapZoomLevel >= MAX_MAP_ZOOM,
+              }}
+              disabled={mapZoomLevel >= MAX_MAP_ZOOM}
+              onPress={() => adjustMapZoom(1)}
+              style={[
+                styles.mapZoomButton,
+                mapZoomLevel >= MAX_MAP_ZOOM &&
+                  styles.mapZoomButtonDisabled,
+              ]}
+            >
+              <Text style={styles.mapZoomButtonText}>+</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Zoom out map"
+              accessibilityState={{
+                disabled: mapZoomLevel <= MIN_MAP_ZOOM,
+              }}
+              disabled={mapZoomLevel <= MIN_MAP_ZOOM}
+              onPress={() => adjustMapZoom(-1)}
+              style={[
+                styles.mapZoomButton,
+                mapZoomLevel <= MIN_MAP_ZOOM &&
+                  styles.mapZoomButtonDisabled,
+              ]}
+            >
+              <Text style={styles.mapZoomButtonText}>−</Text>
+            </Pressable>
+          </View>
         </View>
       </Animated.View>
 
@@ -250,7 +372,9 @@ function RideScreen({
         <View style={styles.locationFields}>
           <View style={styles.locationField}>
             <Text style={styles.locationLabel}>PICKUP</Text>
-            <Text style={styles.locationValue}>Bangalore, Karnataka</Text>
+            <Text style={styles.locationValue}>
+              {deviceLocation ? 'Current location' : 'Bangalore, Karnataka'}
+            </Text>
           </View>
           <View style={styles.fieldDivider} />
           <View style={styles.locationField}>
@@ -273,7 +397,7 @@ function RideScreen({
           onPress={() =>
             onChangeDestination(
               destination === 'MG Road'
-                ? 'Bangalore, Karnataka'
+                ? 'Current location'
                 : 'MG Road',
             )
           }

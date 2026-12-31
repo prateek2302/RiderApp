@@ -6,11 +6,13 @@ Stripe PaymentSheet is wired for a fixed ₹1,849 wallet top-up, and Firebase
 Cloud Messaging (FCM) handles ride, payment, and promotion notifications.
 
 The app can submit authenticated ride requests directly to Firestore and accept
-server-managed ride status changes, but it does not include driver dispatch or
-live maps/location. Sample fares, past trips, rewards, and promotions are not a
-live transport service. Wallet funds are credited only after Stripe confirms
-payment through a verified webhook. Ride fares are not charged by this
-integration. Firebase Storage and file uploads are not currently used.
+server-managed ride status changes, and its ride screen uses live maps centered
+on the device's current location (Google Maps on Android and Apple Maps on iOS).
+It does not include driver dispatch. Sample fares, past trips, rewards, and
+promotions are not a live transport service. Wallet funds are credited only
+after Stripe confirms payment through a verified webhook. Ride fares are not
+charged by this integration. Firebase Storage and file uploads are not
+currently used.
 
 ## Features
 
@@ -18,8 +20,8 @@ integration. Firebase Storage and file uploads are not currently used.
   Firebase Authentication
 - Keep customer profile, saved places, ride preferences, selected ride, and
   destination synchronized to Firestore across signed-in devices
-- Choose Bike, Comfort, or XL; the selected vehicle is reflected in the map
-  illustration and sample booking card
+- View a live map centered on the device location, with map pan and zoom
+- Choose Bike, Comfort, or XL for a ride request
 - Create an authenticated Firestore ride request and receive status updates
   from a trusted dispatch API
 - Edit profile details, saved places, and ride preferences
@@ -37,6 +39,8 @@ integration. Firebase Storage and file uploads are not currently used.
 - Firebase Cloud Functions for Node.js, using Firebase Admin and Stripe SDKs
 - Stripe React Native PaymentSheet
 - React Native Firebase App and Cloud Messaging
+- React Native Maps with Google Maps on Android, Apple Maps on iOS, and native
+  geolocation
 - AsyncStorage-backed Firebase Authentication persistence
 - React Native Safe Area Context
 - Jest and React Test Renderer
@@ -77,6 +81,16 @@ cd ..
 ```
 
 Run `pod install` again after changing native dependencies or the Podfile.
+
+Google Maps on Android needs a restricted API key. Enable the Maps SDK for
+Android, restrict the key to the app's application ID (`com.riderapp`) and
+signing certificate, and note that Google Maps Platform may charge for usage.
+
+- **Android:** Add `GOOGLE_MAPS_API_KEY_ANDROID=<restricted Android key>` to
+  `android/local.properties` (this file is ignored by Git).
+
+The app requests location access while the ride screen is open. If access is
+denied or location is unavailable, the map remains centered on Bangalore.
 
 ## Firebase and native app setup
 

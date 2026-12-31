@@ -16,6 +16,7 @@ let mockAuthUser: { uid: string; email: string } | null = {
 };
 let mockWalletBalanceCallback: ((balance: number) => void) | null = null;
 let mockIsStripeConfigured = false;
+let mockAnimateMapCamera: jest.Mock;
 
 jest.mock('../src/cloud/firebase', () => ({
   isFirebaseConfigured: true,
@@ -76,6 +77,50 @@ jest.mock('../src/cloud/notifications', () => ({
   subscribeToForegroundNotifications: jest.fn(() => jest.fn()),
 }));
 
+jest.mock('@react-native-community/geolocation', () => ({
+  requestAuthorization: (onSuccess: () => void) => onSuccess(),
+  getCurrentPosition: (
+    onSuccess: (position: {
+      coords: { latitude: number; longitude: number };
+    }) => void,
+  ) =>
+    onSuccess({
+      coords: { latitude: 12.9716, longitude: 77.5946 },
+    }),
+}));
+
+jest.mock('react-native-maps', () => {
+  const MockReact = jest.requireActual<typeof import('react')>('react');
+  const MockReactNative =
+    jest.requireActual<typeof import('react-native')>('react-native');
+  const MockMapView = MockReact.forwardRef(
+    (
+      {
+        children,
+        onMapReady,
+      }: { children?: React.ReactNode; onMapReady?: () => void },
+      ref: React.Ref<unknown>,
+    ) => {
+      MockReact.useImperativeHandle(ref, () => ({
+        animateCamera: mockAnimateMapCamera,
+      }));
+      MockReact.useEffect(() => {
+        onMapReady?.();
+      }, []);
+      return MockReact.createElement(
+        MockReactNative.View,
+        { accessibilityLabel: 'Live Google map' },
+        children,
+      );
+    },
+  );
+  return {
+    __esModule: true,
+    default: MockMapView,
+    PROVIDER_GOOGLE: 'google',
+  };
+});
+
 jest.mock('@stripe/stripe-react-native', () => {
   if (!mockIsStripeConfigured) {
     throw new Error('Stripe native module loaded while payments are disabled');
@@ -110,6 +155,7 @@ beforeEach(() => {
   mockAuthUser = { uid: 'test-customer', email: 'alex@example.com' };
   mockWalletBalanceCallback = null;
   mockIsStripeConfigured = true;
+  mockAnimateMapCamera = jest.fn();
   jest.clearAllMocks();
   jest.spyOn(Animated, 'timing').mockImplementation(() => ({
     start: callback => {
@@ -195,29 +241,61 @@ test('creates a Firebase account from the email sign-up form', async () => {
   await ReactTestRenderer.act(() => app.unmount());
 });
 
-test('shows the selected ride vehicle on the map', async () => {
+test('shows the live map and centers it on the device location', async () => {
   const app = await renderApp();
 
-  const mapVehicles = [
-    ['Bike', '🚲'],
-    ['Comfort', '🚘'],
-    ['XL', '🚐'],
-  ] as const;
-  for (const [ride, icon] of mapVehicles) {
-    await ReactTestRenderer.act(() =>
-      app?.root
-        .findByProps({ accessibilityLabel: `Choose ${ride} ride` })
-        .props.onPress(),
-    );
-    expect(
-      app?.root.findByProps({ accessibilityLabel: `${ride} shown on map` }),
-    ).toBeDefined();
-    expect(
-      app?.root.findAllByType(Text).some(label => label.props.children === icon),
-    ).toBe(true);
-  }
+  expect(
+    app.root.findByProps({ accessibilityLabel: 'Live Google map' }),
+  ).toBeDefined();
+  expect(
+    app.root
+      .findAllByType(Text)
+      .some(label => label.props.children === 'Showing your current location.'),
+  ).toBe(true);
+  expect(mockAnimateMapCamera).toHaveBeenCalledWith(
+    {
+      center: { latitude: 12.9716, longitude: 77.5946 },
+      zoom: 15,
+    },
+    { duration: 700 },
+  );
 
   await ReactTestRenderer.act(() => app?.unmount());
+});
+
+test('zooms the live map in and out within supported limits', async () => {
+  const app = await renderApp();
+  const zoomIn = app.root.findByProps({ accessibilityLabel: 'Zoom in map' });
+  const zoomOut = app.root.findByProps({ accessibilityLabel: 'Zoom out map' });
+
+  expect(zoomIn.props.accessibilityState.disabled).toBe(false);
+  expect(zoomOut.props.accessibilityState.disabled).toBe(false);
+
+  for (let step = 0; step < 5; step += 1) {
+    await ReactTestRenderer.act(() =>
+      app.root.findByProps({ accessibilityLabel: 'Zoom in map' }).props
+        .onPress(),
+    );
+  }
+  expect(
+    app.root.findByProps({ accessibilityLabel: 'Zoom in map' }).props
+      .accessibilityState.disabled,
+  ).toBe(true);
+  expect(mockAnimateMapCamera).toHaveBeenCalledWith(
+    { zoom: 20 },
+    { duration: 250 },
+  );
+
+  await ReactTestRenderer.act(() =>
+    app.root.findByProps({ accessibilityLabel: 'Zoom out map' }).props
+      .onPress(),
+  );
+  expect(
+    app.root.findByProps({ accessibilityLabel: 'Zoom in map' }).props
+      .accessibilityState.disabled,
+  ).toBe(false);
+
+  await ReactTestRenderer.act(() => app.unmount());
 });
 
 test('customer tabs open activity, wallet, and profile', async () => {

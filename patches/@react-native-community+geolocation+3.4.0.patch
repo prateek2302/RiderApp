@@ -1,0 +1,15 @@
+diff --git a/node_modules/@react-native-community/geolocation/android/build.gradle b/node_modules/@react-native-community/geolocation/android/build.gradle
+index aab4a31..2e660d6 100644
+--- a/node_modules/@react-native-community/geolocation/android/build.gradle
++++ b/node_modules/@react-native-community/geolocation/android/build.gradle
+@@ -28,6 +28,10 @@ if (isNewArchitectureEnabled()) {
+ }
+ 
+ android {
++  buildFeatures {
++    buildConfig = true
++  }
++
+   def agpVersion = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION
+   if (agpVersion.tokenize('.')[0].toInteger() >= 7) {
+     namespace = "com.reactnativecommunity.geolocation"
