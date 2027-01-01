@@ -33,6 +33,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'customerId',
+          'pickup',
           'destination',
           'rideType',
           'farePaise',
@@ -42,6 +43,10 @@ service cloud.firestore {
           'updatedAt'
         ]) &&
         data.customerId == request.auth.uid &&
+        (!('pickup' in data) ||
+          (data.pickup is string &&
+            data.pickup.size() > 0 &&
+            data.pickup.size() <= 200)) &&
         data.destination is string &&
         data.destination.size() > 0 &&
         data.destination.size() <= 200 &&

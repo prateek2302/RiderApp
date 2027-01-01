@@ -38,6 +38,7 @@ export async function createWalletTopUpIntent() {
 export async function createRideRequest(
   destination: string,
   rideType: string,
+  pickup?: string,
 ) {
   const customer = requireFirebaseAuth().currentUser;
   if (!customer) {
@@ -47,6 +48,10 @@ export async function createRideRequest(
     typeof destination !== 'string' ||
     destination.trim().length === 0 ||
     destination.trim().length > 200 ||
+    (pickup !== undefined &&
+      (typeof pickup !== 'string' ||
+        pickup.trim().length === 0 ||
+        pickup.trim().length > 200)) ||
     !isRideType(rideType)
   ) {
     throw new Error('Invalid ride request.');
@@ -54,6 +59,8 @@ export async function createRideRequest(
 
   const ride = await addDoc(collection(requireFirestore(), 'rides'), {
     customerId: customer.uid,
+    ...(typeof pickup === 'string' &&
+      pickup.trim() && { pickup: pickup.trim() }),
     destination: destination.trim(),
     rideType,
     farePaise: rideFaresPaise[rideType],

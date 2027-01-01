@@ -21,6 +21,7 @@ export type CustomerAppData = {
   places: SavedPlaces;
   preferences: RidePreferences;
   selectedRide: string;
+  pickup: string;
   destination: string;
 };
 
@@ -42,6 +43,7 @@ export function createDefaultCustomerAppData(email = 'alex.morgan@email.com') {
       extraLuggage: false,
     },
     selectedRide: 'comfort',
+    pickup: 'Current location',
     destination: 'MG Road',
   } satisfies CustomerAppData;
 }
@@ -70,7 +72,8 @@ export function parseCustomerAppData(payload: string): CustomerAppData {
     throw new Error('Stored customer data has an unsupported format.');
   }
 
-  const { profile, places, preferences, selectedRide, destination } = value;
+  const { profile, places, preferences, selectedRide, pickup, destination } =
+    value;
   if (
     !isStringRecord(profile, ['name', 'phone', 'email']) ||
     !isStringRecord(places, ['Home', 'Work', 'Favorite']) ||
@@ -104,6 +107,7 @@ export function parseCustomerAppData(payload: string): CustomerAppData {
       extraLuggage: preferences.extraLuggage,
     },
     selectedRide,
+    pickup: typeof pickup === 'string' ? pickup : 'Current location',
     destination,
   };
 }

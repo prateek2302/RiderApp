@@ -33,6 +33,7 @@ type AppNavigatorProps = {
   onBookRide: (
     destination: string,
     rideType: string,
+    pickup?: string,
   ) => Promise<{ rideId: string; status: string }>;
 };
 
@@ -124,6 +125,7 @@ function AppNavigator({
           {activeTab === 'Ride' ? (
             <RideScreen
               selectedRide={customerData.selectedRide}
+              pickup={customerData.pickup}
               destination={customerData.destination}
               currentRide={activeRide}
               onSelectRide={selectedRide =>
@@ -138,10 +140,17 @@ function AppNavigator({
                   destination,
                 }))
               }
+              onChangePickup={pickup =>
+                onChangeCustomerData(current => ({
+                  ...current,
+                  pickup,
+                }))
+              }
               onBookRide={() =>
                 onBookRide(
                   customerData.destination,
                   customerData.selectedRide,
+                  customerData.pickup,
                 )
               }
             />

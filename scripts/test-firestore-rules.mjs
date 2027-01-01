@@ -100,6 +100,20 @@ try {
   await assertSucceeds(
     setDoc(rideRef, {
       customerId: 'customer-1',
+      pickup: 'Koramangala, Bangalore',
+      destination: 'MG Road',
+      rideType: 'comfort',
+      farePaise: 25000,
+      currency: 'inr',
+      status: 'requested',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    setDoc(doc(customerDb, 'rides', 'ride-2'), {
+      customerId: 'customer-1',
+      pickup: '',
       destination: 'MG Road',
       rideType: 'comfort',
       farePaise: 25000,

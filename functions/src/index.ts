@@ -334,6 +334,10 @@ export const createRideRequest = onCall(
       typeof payload.destination !== 'string' ||
       payload.destination.trim().length === 0 ||
       payload.destination.trim().length > 200 ||
+      (payload.pickup !== undefined &&
+        (typeof payload.pickup !== 'string' ||
+          payload.pickup.trim().length === 0 ||
+          payload.pickup.trim().length > 200)) ||
       (payload.rideType !== 'bike' &&
         payload.rideType !== 'comfort' &&
         payload.rideType !== 'xl')
@@ -343,6 +347,10 @@ export const createRideRequest = onCall(
 
     const ride = await db.collection('rides').add({
       customerId,
+      ...(typeof payload.pickup === 'string' &&
+        payload.pickup.trim().length > 0 && {
+          pickup: payload.pickup.trim(),
+        }),
       destination: payload.destination.trim(),
       rideType: payload.rideType,
       farePaise: rideFarePaise[payload.rideType],

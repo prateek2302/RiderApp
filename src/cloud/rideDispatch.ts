@@ -23,6 +23,7 @@ export type RideStatus =
 export type RideRecord = {
   rideId: string;
   customerId: string;
+  pickup?: string;
   destination: string;
   rideType: 'bike' | 'comfort' | 'xl';
   farePaise: number;
@@ -95,6 +96,7 @@ function parseRide(
   return {
     rideId,
     customerId: data.customerId,
+    ...(typeof data.pickup === 'string' && { pickup: data.pickup }),
     destination: data.destination,
     rideType: data.rideType,
     farePaise: data.farePaise,

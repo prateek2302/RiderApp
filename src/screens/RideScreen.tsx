@@ -89,15 +89,19 @@ async function requestLocationPermission() {
 function RideScreen({
   currentRide,
   selectedRide,
+  pickup,
   destination,
   onSelectRide,
+  onChangePickup,
   onChangeDestination,
   onBookRide,
 }: {
   currentRide: RideRecord | null;
   selectedRide: string;
+  pickup: string;
   destination: string;
   onSelectRide: (ride: string) => void;
+  onChangePickup: (pickup: string) => void;
   onChangeDestination: (destination: string) => void;
   onBookRide: () => Promise<{ rideId: string; status: string }>;
 }) {
@@ -383,9 +387,19 @@ function RideScreen({
         <View style={styles.locationFields}>
           <View style={styles.locationField}>
             <Text style={styles.locationLabel}>PICKUP</Text>
-            <Text style={styles.locationValue}>
-              {deviceLocation ? 'Current location' : 'Bangalore, Karnataka'}
-            </Text>
+            <TextInput
+              accessibilityLabel="Pickup location"
+              placeholder={
+                deviceLocation
+                  ? 'Current location'
+                  : 'Bangalore, Karnataka'
+              }
+              placeholderTextColor="#AAB3AD"
+              value={pickup}
+              onChangeText={onChangePickup}
+              returnKeyType="done"
+              style={styles.destinationInput}
+            />
           </View>
           <View style={styles.fieldDivider} />
           <View style={styles.locationField}>
@@ -405,13 +419,10 @@ function RideScreen({
           accessibilityRole="button"
           accessibilityLabel="Swap pickup and drop-off"
           style={styles.swapButton}
-          onPress={() =>
-            onChangeDestination(
-              destination === 'MG Road'
-                ? 'Current location'
-                : 'MG Road',
-            )
-          }
+          onPress={() => {
+            onChangePickup(destination);
+            onChangeDestination(pickup);
+          }}
         >
           <Text style={styles.swapGlyph}>↕</Text>
         </Pressable>
@@ -514,7 +525,12 @@ function RideScreen({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Request ${activeRide.name} ride`}
-        disabled={!destination.trim() || isSubmitting || currentRide !== null}
+        disabled={
+          !pickup.trim() ||
+          !destination.trim() ||
+          isSubmitting ||
+          currentRide !== null
+        }
         onPress={async () => {
           setIsSubmitting(true);
           setBookingError(null);
@@ -533,7 +549,10 @@ function RideScreen({
         style={({ pressed }) => [
           styles.bookButton,
           pressed && styles.bookButtonPressed,
-          (!destination.trim() || isSubmitting || currentRide !== null) &&
+          (!pickup.trim() ||
+            !destination.trim() ||
+            isSubmitting ||
+            currentRide !== null) &&
             styles.bookButtonDisabled,
         ]}
       >
